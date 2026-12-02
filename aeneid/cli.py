@@ -1,12 +1,3 @@
-"""
-    virgil build                          Read the .tsv folder, update the workbook
-    virgil build --fetch GSE149106        Download first, then build
-    virgil build --gse-file list.txt      Download every in list, then build
-    virgil fetch GSE149106 optional dst   Only download, no workbook. Assumes run dst unless told otherwise
-    virgil fetch --gse-batch list.txt     Download every GSE in list, no workbook 
-    virgil --help                         Show options
-"""
-
 import argparse
 import sys
 from pathlib import Path
@@ -17,7 +8,7 @@ default_tsv_dir = "GEO Metadata"
 
 def main():
     parser = argparse.ArgumentParser( 
-        prog = "virgil", add_help=False,
+        prog = "aeneid", add_help=False,
         description = "Collect GEO/SRA run metadata and build one Excel workbook.")
     parser.add_argument("-h", "--help", action="help", help="show this help")
 
@@ -64,7 +55,7 @@ def main():
 
 def gse_list_from(numbers, gse_file):
     """ GSE numbers from cli and/or list file, without repeats"""
-    from .fetch import clean_gse, read_gse_list
+    from .aeneas import clean_gse, read_gse_list
 
     if gse_file and not Path(gse_file).is_file():
         sys.exit(f"File not found: {gse_file}")
@@ -88,26 +79,26 @@ def gse_list_from(numbers, gse_file):
 
 def run_fetch(args, settings):
     """ Download every study into the --out folder"""
-    from .fetch import pull_studies
+    from .aeneas import pull_studies
 
     gses= gse_list_from(args.gse, args.gse_file)
     if not gses:
-        sys.exit("Give at least one GSE number, or --gse-file. See: virgil fetch --help")
+        sys.exit("Give at least one GSE number, or --gse-file. See: aeneid fetch --help")
 
     out_dir= Path(args.out or settings["tsv_dir"])
     print(f"Downloading {len(gses)} studies into {out_dir}")
     pull_studies(gses, out_dir)
 
 def run_build(args, settings):
-    from . import extract, links, reader, workbook
-    from .fetch import pull_studies
+    from . import anchises, extract, links, reader
+    from .aeneas import pull_studies
 
     # makes cli argument win over settings
     tsv_dir= Path(args.tsv_dir or settings["tsv_dir"])
     workbook_path= Path(args.workbook or settings["workbook"])
 
-    book= workbook.open_or_create(workbook_path)
-    done= workbook.gses_already_done(book)
+    book= anchises.open_or_create(workbook_path)
+    done= anchises.gses_already_done(book)
 
     redone= False
     
@@ -120,7 +111,7 @@ def run_build(args, settings):
             print(f"Not redoing {gse}: no .tsv found in {tsv_dir}")
             continue
             
-        removed= workbook.remove_study(book, gse)
+        removed= anchises.remove_study(book, gse)
         done.discard(gse)
         redone= True
         print(f"Redoing {gse}: removed its {removed} runs")
@@ -158,8 +149,8 @@ def run_build(args, settings):
 
     for number, (gse, runs) in enumerate(sorted(studies.items()), start= 1):
         rows, left_out= extract.build_overview_rows(gse, runs, settings)
-        added= workbook.add_runs(book, gse, rows, runs)
-        workbook.update_study(book, extract.study_summary(gse, runs, rows, left_out))
+        added= anchises.add_runs(book, gse, rows, runs)
+        anchises.update_study(book, extract.study_summary(gse, runs, rows, left_out))
         total_added += added
         new_gses.append(gse)
 
@@ -171,8 +162,8 @@ def run_build(args, settings):
         if args.verbose:
             show_details(rows, left_out)
     
-    workbook.format_sheets(book)
-    workbook.save(book, workbook_path)
+    anchises.format_sheets(book)
+    anchises.save(book, workbook_path)
     
     print(f"\nSaved {workbook_path} ({total_added} new runs from {len(new_gses)} studies)")
     review_count= count_needing_review(book)
@@ -198,7 +189,7 @@ def show_details(rows, left_out):
 
 
 def count_needing_review(book):
-    from .workbook import runs
+    from .anchises import runs
     
     sheet= book[runs]
     review_column= [cell.value for cell in sheet[1]].index("Review")

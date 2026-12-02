@@ -48,7 +48,7 @@ def read_tsv_folder(folder, skip_gses=()):
         
         if have:
             problems.append(f"{path.name}: another file for {gse}, {len(new_rows)} new runs taken from it")
-        studies.setdefault(gse, []).extend(rows)
+        studies.setdefault(gse, []).extend(new_rows)
     
     return studies, problems
     

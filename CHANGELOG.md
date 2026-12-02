@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.0 - 
+
+- Renamed project and subfiles
+  - virgil → aeneid
+  - fetch.py → aeneas.py
+  - workbook.py → anchises.py
+
 ## 0.1.2 – Selva oscura
 
 - Review cells now show red in Excel

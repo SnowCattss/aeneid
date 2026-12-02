@@ -1,10 +1,10 @@
-# Virgil
+# Aeneid
 
 Fetches run metadata from GEO studies and creates (or updates) one workbook
 
 ## Features
 
-`virgil` currently can:
+`aeneid` currently can:
 
 - Download GEO and SRA metadata for one study, a list of studies, or a text
   file of GSE numbers or read files already made by `dante`.
@@ -28,7 +28,7 @@ Fetches run metadata from GEO studies and creates (or updates) one workbook
 flowchart TD
     A["GSE accession(s) or a GSE list file"] --> B
 
-    subgraph F["virgil fetch"]
+    subgraph F["aeneid fetch"]
         B["GEO series and sample metadata"] --> C["Identify the SRA study (SRP)"]
         C --> D["Retrieve SRA RunInfo metadata"]
         D --> E["Keep this series' runs: map GSM → SRX → SRR"]
@@ -39,7 +39,7 @@ flowchart TD
     H --> I["GSExxxxx_complete_metadata.tsv"]
     J["dante .tsv files"] --> I
 
-    subgraph BU["virgil build"]
+    subgraph BU["aeneid build"]
         I --> K["Skip studies already in the workbook"]
         K --> L["Filter runs by assay and organism"]
         L --> M["Pick cell line, treatment, time, others; mark guesses for review"]
@@ -67,12 +67,12 @@ Needs Python 3.8 or newer.
 > **Applications → Python 3.x** and double-click **Install Certificates.command**, then try again. This only has to be done once. (Or delete and use 
 > brew)
 
-2) Open terminal where you want virgil to download, then enter below commands
+2) Open terminal where you want aeneid to download, then enter below commands
 
 ```bash
-git clone https://github.com/SnowCattss/virgil.git
-cd virgil
-git checkout v0.1.2             # the released version; leave out for the newest code (might cause breakage)
+git clone https://github.com/SnowCattss/aeneid.git
+cd aeneid
+git checkout v0.2.0             # the released version; leave out for the newest code (might cause breakage)
 python3 -m venv .venv
 source .venv/bin/activate
 pip install .
@@ -80,7 +80,7 @@ cp settings.example.yaml settings.yaml
 ```
 
 > [!NOTE]
-> Each new terminal needs `source .venv/bin/activate` (from the `virgil` folder) before `virgil` will run.
+> Each new terminal needs `source .venv/bin/activate` (from the `aeneid` folder) before `aeneid` will run.
 
 ### Windows
 
@@ -95,12 +95,12 @@ Needs Python 3.8 or newer.
 
 3) Download and install Git from [git-scm.com/downloads/win](https://git-scm.com/downloads/win)
 
-4) Open cmd where you want virgil to download, then enter below commands
+4) Open cmd where you want aeneid to download, then enter below commands
 
 ```bat
-git clone https://github.com/SnowCattss/virgil.git
-cd virgil
-git checkout v0.1.2
+git clone https://github.com/SnowCattss/aeneid.git
+cd aeneid
+git checkout v0.2.0
 py -m venv .venv
 .venv\Scripts\activate
 pip install .
@@ -110,31 +110,31 @@ copy settings.example.yaml settings.yaml
 ## Use
 
 ```bash
-virgil fetch GSE123456 123456           # download studies into tsv_dir (GSE can be left out)
-virgil fetch --gse-file gses.txt        # download every GSE in a text file (Accepts comma, semicolon, newline, or space separation)
-virgil fetch GSE123456 --out dir_path   # change the destination of .tsv files 
+aeneid fetch GSE123456 123456           # download studies into tsv_dir (GSE can be left out)
+aeneid fetch --gse-file gses.txt        # download every GSE in a text file (Accepts comma, semicolon, newline, or space separation)
+aeneid fetch GSE123456 --out dir_path   # change the destination of .tsv files 
 
-virgil build                            # add new studies in tsv_dir to the workbook (will create it if none)
-virgil build --fetch GSE123456          # download given, then build workbook (GSE can be left out)
-virgil build --gse-file gses.txt        # download from list, then build workbook (Accepts comma, semicolon, newline, or space separation)
-virgil build --redo 123456              # remove a study from the workbook and add it again
-virgil build -v                         # also list each run that needs review, and why
-virgil build --no-links                 # does not offer to open links for new studies, also in settings.yaml
+aeneid build                            # add new studies in tsv_dir to the workbook (will create it if none)
+aeneid build --fetch GSE123456          # download given, then build workbook (GSE can be left out)
+aeneid build --gse-file gses.txt        # download from list, then build workbook (Accepts comma, semicolon, newline, or space separation)
+aeneid build --redo 123456              # remove a study from the workbook and add it again
+aeneid build -v                         # also list each run that needs review, and why
+aeneid build --no-links                 # does not offer to open links for new studies, also in settings.yaml
 
-virgil --help                           # the commands
-virgil fetch --help                     # fetch switches
-virgil build --help                     # build switches 
+aeneid --help                           # the commands
+aeneid fetch --help                     # fetch switches
+aeneid build --help                     # build switches 
 ```
 
 ## How it's built
 | File          | Job                                                  |
 | ------------- | ---------------------------------------------------- |
-| `cli.py`      | the `virgil fetch` / `virgil build` commands         |
-| `fetch.py`    | download from GEO, SRA and ENA & write the .tsv files|
+| `cli.py`      | the `aeneid fetch` / `aeneid build` commands         |
+| `aeneas.py`   | download from GEO, SRA and ENA & write the .tsv files|
 | `settings.py` | load `settings.yaml`                                 |
 | `reader.py`   | read the .tsv files                                  |
 | `extract.py`  | the rules that make each overview row                |
-| `workbook.py` | write and merge the Excel workbook                   |
+| `anchises.py` | write and merge the Excel workbook                   |
 | `links.py`    | offer to open GEO pages                              |
 | `deps.py`     | check that openpyxl and pyyaml are installed         |
 

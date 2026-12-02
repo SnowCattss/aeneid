@@ -1,11 +1,11 @@
-# Settings for Virgil
+# Settings for Aeneid
 # Copy this file into settings.yaml and change what you need
 
-# Folder with the GSExxxxxx+complete_metadata.tsv files (from 'virgil fetch' or dante)
+# Folder with the GSExxxxxx+complete_metadata.tsv files (from 'aeneid fetch' or dante)
 tsv_dir: GEO Metadata
 
-# The workbook virgil write to. If it exists it will update, if not it is created
-workbook: combined_metadata.xlsx
+# The workbook aeneid write to. If it exists it will update, if not it is created
+workbook: curated_metadata.xlsx
 
 # Only runs with one of these LibraryStrategy values go on the 'Runs overview' sheet
 # All runs go on the 'Raw' sheet

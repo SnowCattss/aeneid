@@ -50,7 +50,7 @@ def open_or_create(path):
     path= Path(path)
 
     if path.exists():
-        # Excel and open office add weird formatting rules, virgil adds it's own rules so warning not needed
+        # Excel and open office add weird formatting rules, aeneid adds it's own rules so warning not needed
         with warnings.catch_warnings():
             warnings.simplefilter("ignore", UserWarning)
             workbook= openpyxl.load_workbook(path)

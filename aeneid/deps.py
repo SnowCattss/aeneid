@@ -24,7 +24,7 @@ def check_deps():
         command.append("--user")
     command += missing
 
-    print("virgil needs the following packages to run: " + ", ".join(missing))
+    print("aeneid needs the following packages to run: " + ", ".join(missing))
     answer = input("Install them now? [y/n]: ").strip().lower()
 
     if answer != "y":

@@ -3,8 +3,8 @@ requires = ["setuptools>=61"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "virgil"
-version = "0.1.2"
+name = "aeneid"
+version = "0.2.0"
 description = "Collect GEO/SRA run metadata into one curated Excel workbook"
 requires-python = ">=3.8"
 dependencies = ["openpyxl>=3.0", "pyyaml>=5.1"]
@@ -13,7 +13,7 @@ dependencies = ["openpyxl>=3.0", "pyyaml>=5.1"]
 dev = ["pytest"]
 
 [project.scripts]
-virgil = "virgil.cli:main"
+aeneid = "aeneid.cli:main"
 
 [tool.setuptools]
-packages = ["virgil"]
+packages = ["aeneid"]

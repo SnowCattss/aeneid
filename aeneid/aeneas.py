@@ -35,7 +35,7 @@ def download_text(url, params, tries=3):
     
     full_url = url + "?" + urllib.parse.urlencode(params)
 
-    request = urllib.request.Request(full_url, headers= {"User-Agent": "virgil"})
+    request = urllib.request.Request(full_url, headers= {"User-Agent": "aeneid"})
 
     for attempt in range(1, tries + 1):
         time.sleep(pause_seconds)
