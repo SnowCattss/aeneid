@@ -73,7 +73,7 @@ def overview_row(gse, run, study_has_treatments, varying, settings):
     if check_time and treatment== empty:
         check_treatment= True
 
-    if treatment and treatment != empty and len(TIME_PATTERN.findall(treatment))==1:
+    if treatment and treatment != empty and len(find_time(treatment))== 1:
         without_time= remove_time(treatment)
 
         if without_time:
@@ -125,13 +125,13 @@ def pick_time(run, treatment, settings):
 
     # Look for a time in the treatment text, then in the title
     for text in texts:
-        found= TIME_PATTERN.findall(text or "")
+        times= find_time(text)
         
-        if len(found) >1:
+        if len(times)> 1:
             #won't pick if more than one time
             return "", True
-        if found:
-            return find_time(text)[0], True
+        if times:
+            return times[0], True
 
     # Untreated runs have no treatment time
     if treatment== empty:
@@ -142,15 +142,9 @@ def remove_time(text):
     return TIME_WITH_JOINER.sub("", text).strip(" ,;:_-")
 
 def find_time(text):
-    times= []
-
-    for number, unit in TIME_PATTERN.findall(text or ""):
-        formatted= f"{plain_number(number)}{UNIT_NAMES[unit.lower()]}"
-
-        if formatted not in times:
-            times.append(formatted)
-    
-    return times
+    """Every time in the text, tidied"""
+    return [f"{plain_number(number)}{UNIT_NAMES[unit.lower()]}"
+            for number, unit in TIME_PATTERN.findall(text or "")]
 
 def tidy_time(text):
     match= TIME_PATTERN.fullmatch(text.strip())

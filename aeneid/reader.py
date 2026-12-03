@@ -6,7 +6,7 @@ from pathlib import Path
 
 GSE_IN_NAME= re.compile(r"GSE\d+", re.IGNORECASE)
 
-def read_tsv_folder(folder, skip_gses=()):
+def read_tsv_folder(folder, skip_gses= (), only_gses= None):
     """ Return ({GSE: [run rows]}, [problem messages])
     Each row is a dict of column name -> text. Studies in skip_gses (in workbook already) are't read"""
 
@@ -28,7 +28,7 @@ def read_tsv_folder(folder, skip_gses=()):
 
         gse= match.group(0).upper()
 
-        if gse in skip_gses:
+        if gse in skip_gses or (only_gses is not None and gse not in only_gses):
             continue
     
         try:

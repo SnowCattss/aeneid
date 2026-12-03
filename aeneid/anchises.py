@@ -1,10 +1,4 @@
-"""Write everything into one Excel workbook without touching what is already there
-
-Sheets:
-    Samples Overview - One row per SRR
-    Studies Overview - One row per GSE
-    Raw  
-"""
+"""Write everything into one Excel workbook without touching what is already there"""
 
 import datetime
 import os
@@ -17,6 +11,8 @@ from openpyxl.formatting.formatting import ConditionalFormattingList
 from openpyxl.formatting.rule import FormulaRule
 from openpyxl.styles import Alignment, Font, PatternFill
 from openpyxl.utils import get_column_letter
+
+from .gse import GEO_LINK
 
 STUDIES= "Studies overview"
 RUNS= "Runs overview"
@@ -42,7 +38,7 @@ HEADER_FILL= PatternFill("solid", fgColor="305496")
 HEADER_FONT= Font(bold=True, color="FFFFFF")
 LINK_FONT= Font(color="0563C1", underline="single")
 
-GEO_LINK= "https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc={}"
+
 SRA_LINK= "https://www.ncbi.nlm.nih.gov/sra/{}"
 PUBMED_LINK= "https://pubmed.ncbi.nlm.nih.gov/{}/"
 

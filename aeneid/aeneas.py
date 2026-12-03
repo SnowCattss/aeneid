@@ -7,7 +7,7 @@ GSExxxxx_complete_metadata.tsv with one row per sequencing run (SRR):
     - A few GEO fields (treatment and growth protocol, description, the series PubMed ID)
     - FASTQ download links from ENA
 
-Used by...
+Used by aeneid fetch & aeneid build --fetch
 """
 
 import csv
@@ -20,12 +20,15 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
-from pathlib import Path
+
+from .gse import tsv_path
 
 GEO_URL= "https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi"
 RUNINFO_URL= "https://trace.ncbi.nlm.nih.gov/Traces/sra-db-be/runinfo"
 EUTILS_URL= "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/"
 ENA_URL= "https://www.ebi.ac.uk/ena/portal/api/filereport"
+ENA_FIELDS = "run_accession,fastq_ftp,fastq_aspera,fastq_md5"
+
 
 # NCBI allows 3 requests per second without an API key
 PAUSE_SECONDS= 0.4
@@ -69,32 +72,6 @@ def download_text(url, params, tries=3):
             time.sleep(2* attempt)
 
     raise RuntimeError(f"gave up after {tries} tries: {full_url}")
-
-def read_gse_list(path):
-    """Read GSE numbers from a text file
-    Accepts one per line, "GSE123456;789101", or "GSE123456, GSE789101"
-    Skipps anything not reconized as a GSE number
-    """
-    found= []
-    text= Path(path).read_text(encoding= "utf-8")
-    
-    #Split on semis, commas, \s, and \n
-    for part in re.split(r"[;,\s]+", text):
-        part= part.strip().upper()
-        
-        if not part:
-            continue
-
-        if part.isdigit():
-            part= "GSE" + part
-
-        if not re.fullmatch(r"GSE\d+", part):
-            print(f"Skipping {part!r} in {path}: not GSE number")
-            continue
-
-        if part not in found:
-            found.append(part)
-    return found
 
 def pull_studies(gses, out_dir):
     """Pull every GSE in list into out_dir"""
@@ -264,42 +241,31 @@ def get_runs_for(accession):
     return read_runinfo(text)
 
 def get_fastq_links(runs):
-    """{SRR: {fastq_ftp, fastq_aspera, fastq_md5}} from ENA. one request per SRA study."""
-    fields= "run_accession,fastq_ftp,fastq_aspera,fastq_md5"
+    """{SRR: {fastq_ftp, fastq_aspera, fastq_md5}} from ENA. one request per SRA study, then one per run only for runs missing"""
+    
     links= {}
-
-    # One request per SRA study (SRP) returns the links for all of its runs.
+    
     for study in sorted({run.get("SRAStudy", "") for run in runs} - {""}):
-        try:
-            text= download_text(ENA_URL, {"accession": study, "result": "read_run",
-                                           "format": "tsv", "fields": fields})
-        
-        except (OSError, RuntimeError) as error:
-            print(f"    no ENA links for {study} ({error}), trying run by run")
-            continue
-        
-        for row in csv.DictReader(io.StringIO(text), delimiter="\t"):
-            links[row.get("run_accession", "")]= row
+        add_ena_links(links,study)
 
-    # Anything still missing (no SRP, or the study request failed) one run at a time.
     for run in runs:
-        srr= run["Run"]
-        
-        if srr in links:
-            continue
-        
-        try:
-            text= download_text(ENA_URL, {"accession": srr, "result": "read_run",
-                                           "format": "tsv", "fields": fields})
-        
-        except (OSError, RuntimeError) as error:
-            print(f"    no ENA links for {srr} ({error})")
-            continue
-        
-        for row in csv.DictReader(io.StringIO(text), delimiter="\t"):
-            links[row.get("run_accession", srr)]= row
+        if run["Run"] not in links:
+            add_ena_links(links, run["Run"])
     
     return links
+
+def add_ena_links(links, accession):
+    """Ask ENA for the FASTQ links of a study and add them to links"""
+
+    try:
+        text= download_text(ENA_URL, {"accession": accession, "result": "read_run", "format": "tsv", "fields": ENA_FIELDS})
+
+    except (OSError, RuntimeError) as error:
+        print(f"  no ENA links for {accession} ({error})")
+        return
+
+    for row in csv.DictReader(io.StringIO(text), delimiter= "\t"):
+        links[row.get("run_accession") or accession]= row
 
 def pull_one(gse, out_dir):
     """Download everything for one GSE adn write it to GSExxxxx_complete_metadata.tsv"""
@@ -348,7 +314,7 @@ def pull_one(gse, out_dir):
             if key not in columns:
                 columns.append(key)
 
-    out_file= out_dir / f"{gse}_complete_metadata.tsv"
+    out_file= tsv_path(out_dir, gse)
     
     # newline="" lets the csv module control line endings (without Windows gets blank lines).
     with open(out_file, "w", newline= "", encoding= "utf-8") as handle:
@@ -360,11 +326,3 @@ def pull_one(gse, out_dir):
     
     print(f"     saved {out_file.name}")
     return len(rows)
-
-def clean_gse(text):
-    text= text.strip().upper()
-
-    if text.isdigit():
-        text= "GSE" + text
-    
-    return text if re.fullmatch(r"GSE\d+", text) else ""

@@ -141,7 +141,6 @@ aeneid build --help                     # build switches
 
 ## Known limitations
 
-- Downloading is slow for big studies: FASTQ links are looked up once per run.
 - Renamed sheets, renamed headers or moved columns aren't detected; `build` either stops with an error (without changing the file) or writes new rows under the wrong headers.
 - Conditional formatting added in Excel is removed on the next build.
 

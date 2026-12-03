@@ -9,6 +9,7 @@ backups/
 ~tmp_*
 tests/
 gses.txt
+Archive
 
 # Python
 __pycache__/

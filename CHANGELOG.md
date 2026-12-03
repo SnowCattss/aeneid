@@ -6,6 +6,8 @@
   - virgil → aeneid
   - fetch.py → aeneas.py
   - workbook.py → anchises.py
+  - -build now only adds studyies given (previously added any .tsv file in folder)
+  - No runs kept note now says why run was excluded, e.g. '44 assay Hi-C'
 
 ## 0.1.2 – Selva oscura
 
