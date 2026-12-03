@@ -4,18 +4,18 @@ from pathlib import Path
 
 from .deps import check_deps
 
-default_tsv_dir = "GEO Metadata"
+DEFAULT_TSV_DIR= "GEO Metadata"
 
 def main():
-    parser = argparse.ArgumentParser( 
-        prog = "aeneid", add_help=False,
-        description = "Collect GEO/SRA run metadata and build one Excel workbook.")
+    parser= argparse.ArgumentParser( 
+        prog= "aeneid", add_help=False,
+        description= "Collect GEO/SRA run metadata and build one Excel workbook.")
     parser.add_argument("-h", "--help", action="help", help="show this help")
 
     """Each subcommand gets its own help option "--help" 
     dest = "command" stores what subcommand was used in args.command"""
 
-    commands= parser.add_subparsers( dest = "command", required = True)
+    commands= parser.add_subparsers( dest= "command", required= True)
 
     fetch= commands.add_parser("fetch", add_help=False, help= "Download metadata for GEO studies, no workbook")
     fetch.add_argument("-h", "--help", action= "help", help= "Show this help page")
@@ -35,17 +35,17 @@ def main():
     build.add_argument("-v", "--verbose", action= "store_true", help= "list every run marked NEEDS REVIEW and every run left out")
     build.add_argument("--no-links", action= "store_true", help= "Don't offer to open the GEO pages after fetching")
 
-    args = parser.parse_args()
+    args= parser.parse_args()
     
     check_deps()
     from .settings import load_settings
     settings= load_settings(args.settings)
 
     try:
-        if args.command == "fetch":
+        if args.command== "fetch":
             run_fetch(args, settings)
 
-        elif args.command == "build":
+        elif args.command== "build":
             run_build(args, settings)
 
     except KeyboardInterrupt:
@@ -60,7 +60,7 @@ def gse_list_from(numbers, gse_file):
     if gse_file and not Path(gse_file).is_file():
         sys.exit(f"File not found: {gse_file}")
 
-    gses = []
+    gses= []
     for number in numbers:
         gse= clean_gse(number) 
         if not gse:
@@ -189,10 +189,9 @@ def show_details(rows, left_out):
 
 
 def count_needing_review(book):
-    from .anchises import runs
+    from .anchises import RUNS
     
-    sheet= book[runs]
+    sheet= book[RUNS]
     review_column= [cell.value for cell in sheet[1]].index("Review")
 
     return sum(1 for row in sheet.iter_rows(min_row= 2, values_only= True) if row[review_column])
-    

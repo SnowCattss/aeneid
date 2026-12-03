@@ -2,7 +2,7 @@
 
 import webbrowser
 
-GEO_LINK = "https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc={}"
+GEO_LINK= "https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc={}"
 
 def offer_to_open(gses):
     """ Lists GSO pages for the studies and open them if answered yes"""

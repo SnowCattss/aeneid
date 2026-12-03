@@ -8,18 +8,18 @@ Rules:
 import re
 
 #Finds times like "24 h", "24h", "0.5 hr", "30 min", "2 days", "LPS-1h".
-TIME = r"(?<![A-Za-z0-9.])(\d+(?:\.\d+)?)\s*(h|hr|hrs|hour|hours|min|mins|minutes|d|day|days)(?![A-Za-z])"
-time_pattern = re.compile(TIME, re.IGNORECASE)
-time_with_joiner = re.compile(r"[\s,;:_-]*(?:for\s+)?" + TIME, re.IGNORECASE)
+TIME= r"(?<![A-Za-z0-9.])(\d+(?:\.\d+)?)\s*(h|hr|hrs|hour|hours|min|mins|minutes|d|day|days)(?![A-Za-z])"
+TIME_PATTERN= re.compile(TIME, re.IGNORECASE)
+TIME_WITH_JOINER= re.compile(r"[\s,;:_-]*(?:for\s+)?" + TIME, re.IGNORECASE)
 
 # The the raw unit -> the short form used in the sheet.
-unit_names= {
+UNIT_NAMES= {
     "h": "h", "hr": "h", "hrs": "h", "hour": "h", "hours": "h",
     "min": "min", "mins": "min", "minutes": "min",
     "d": "d", "day": "d", "days": "d",
 }
 
-CONDITION_COLUMNS = ["Cell_line", "Treatment", "Time", "Others"]
+CONDITION_COLUMNS= ["Cell_line", "Treatment", "Time", "Others"]
 
 def build_overview_rows(gse, runs, settings):
     kept= []
@@ -70,10 +70,10 @@ def overview_row(gse, run, study_has_treatments, varying, settings):
     treatment, check_treatment= pick_treatment(run, study_has_treatments, settings)
     time, check_time= pick_time(run, treatment, settings)
 
-    if check_time and treatment == empty:
+    if check_time and treatment== empty:
         check_treatment= True
 
-    if treatment and treatment != empty and len(time_pattern.findall(treatment)) ==1:
+    if treatment and treatment != empty and len(TIME_PATTERN.findall(treatment))==1:
         without_time= remove_time(treatment)
 
         if without_time:
@@ -125,7 +125,7 @@ def pick_time(run, treatment, settings):
 
     # Look for a time in the treatment text, then in the title
     for text in texts:
-        found= time_pattern.findall(text or "")
+        found= TIME_PATTERN.findall(text or "")
         
         if len(found) >1:
             #won't pick if more than one time
@@ -134,18 +134,18 @@ def pick_time(run, treatment, settings):
             return find_time(text)[0], True
 
     # Untreated runs have no treatment time
-    if treatment == empty:
+    if treatment== empty:
         return empty, False
     return "", True
 
 def remove_time(text):
-    return time_with_joiner.sub("", text).strip(" ,;:_-")
+    return TIME_WITH_JOINER.sub("", text).strip(" ,;:_-")
 
 def find_time(text):
     times= []
 
-    for number, unit in time_pattern.findall(text or ""):
-        formatted= f"{plain_number(number)}{unit_names[unit.lower()]}"
+    for number, unit in TIME_PATTERN.findall(text or ""):
+        formatted= f"{plain_number(number)}{UNIT_NAMES[unit.lower()]}"
 
         if formatted not in times:
             times.append(formatted)
@@ -153,12 +153,12 @@ def find_time(text):
     return times
 
 def tidy_time(text):
-    match= time_pattern.fullmatch(text.strip())
+    match= TIME_PATTERN.fullmatch(text.strip())
 
     if not match:
         return ""
     
-    return f"{plain_number(match.group(1))}{unit_names[match.group(2).lower()]}"
+    return f"{plain_number(match.group(1))}{UNIT_NAMES[match.group(2).lower()]}"
 
 def plain_number(text):
     """'0030' -> '30', '0.50' -> '0.5', '24' -> '24'"""
@@ -200,7 +200,7 @@ def get_field(run, column):
     
     wanted= column.lower()
     for name, value in run.items():
-        if name.lower() == wanted:
+        if name.lower()== wanted:
             return value
     
     return ""

@@ -6,7 +6,7 @@ from pathlib import Path
 
 import yaml
 
-defaults = {
+DEFAULTS= {
     "tsv_dir": "GEO Metadata",
     "workbook": "curated_metadata.xlsx",
     "assays": ["ATAC-seq"],
@@ -28,7 +28,7 @@ defaults = {
 def load_settings(path):
     """Read the YAML file and return a dict with each setting""" 
 
-    settings= copy.deepcopy(defaults)
+    settings= copy.deepcopy(DEFAULTS)
 
     path= Path(path)
 
@@ -47,11 +47,11 @@ def load_settings(path):
 
     for key, value in user.items():
         
-        if key not in defaults:
+        if key not in DEFAULTS:
             print(f"Ignoring unknown setting '{key}' in {path.name} (typo?)")
             continue
 
-        if isinstance(defaults[key], list) and isinstance(value, str):
+        if isinstance(DEFAULTS[key], list) and isinstance(value, str):
             value= [value]
         
         if key== "fields" and isinstance(value, dict):

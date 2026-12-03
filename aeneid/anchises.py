@@ -18,26 +18,26 @@ from openpyxl.formatting.rule import FormulaRule
 from openpyxl.styles import Alignment, Font, PatternFill
 from openpyxl.utils import get_column_letter
 
-studies= "Studies overview"
-runs= "Runs overview"
-raw= "Raw"
+STUDIES= "Studies overview"
+RUNS= "Runs overview"
+RAW= "Raw"
 
 # Column order, change these to change layout
-study_columns= ["GSE", "Cell line(s)", "Conditions", "Samples (GSM)", "Runs (SRR)",
+STUDY_COLUMNS= ["GSE", "Cell line(s)", "Conditions", "Samples (GSM)", "Runs (SRR)",
                  "Library layout", "What the experiment compares", "Review",
                  "Series title", "PMID", "Left out", "Added on"]
 
-run_columns= ["SRR", "GSE", "Title", "Cell_line", "Treatment", "Time", "Others", "Review"]
+RUN_COLUMNS= ["SRR", "GSE", "Title", "Cell_line", "Treatment", "Time", "Others", "Review"]
 
 # Columns that can turn red
-reviewable= {
-    studies: study_columns[1:study_columns.index("Review")],
-    runs: run_columns[2:run_columns.index("Review")],
+REVIEWABLE= {
+    STUDIES: STUDY_COLUMNS[1:STUDY_COLUMNS.index("Review")],
+    RUNS: RUN_COLUMNS[2:RUN_COLUMNS.index("Review")],
 }
 
-WRAPPED= {studies:["What the experiment compares"], runs: ["Others"]}
+WRAPPED= {STUDIES:["What the experiment compares"], RUNS: ["Others"]}
 
-RED = PatternFill(bgColor="FFF4B6B6")
+RED= PatternFill(bgColor="FFF4B6B6")
 HEADER_FILL= PatternFill("solid", fgColor="305496")
 HEADER_FONT= Font(bold=True, color="FFFFFF")
 LINK_FONT= Font(color="0563C1", underline="single")
@@ -58,10 +58,10 @@ def open_or_create(path):
 
     
     else:
-        workbook = openpyxl.Workbook()
+        workbook= openpyxl.Workbook()
         workbook.remove(workbook.active) # Removes the empty sheet it spawns with
 
-    for name, columns in ((studies, study_columns), (runs, run_columns), (raw, ["GSE"])):
+    for name, columns in ((STUDIES, STUDY_COLUMNS), (RUNS, RUN_COLUMNS), (RAW, ["GSE"])):
 
         if name not in workbook.sheetnames:
             workbook.create_sheet(name).append(columns)
@@ -69,13 +69,13 @@ def open_or_create(path):
     return workbook
 
 def gses_already_done(workbook):
-    sheet= workbook[studies]
+    sheet= workbook[STUDIES]
 
     return {row[0] for row in sheet.iter_rows(min_row= 2, values_only= True) if row[0]}
 
 def add_runs(workbook, gse, overview_rows, raw_rows):
     """Append new runs to Runs overview and raw. Skips any already there"""
-    sheet= workbook[runs]
+    sheet= workbook[RUNS]
     existing= {row[0] for row in sheet.iter_rows(min_row= 2, values_only= True) if row [0]}
     added= 0
 
@@ -84,11 +84,11 @@ def add_runs(workbook, gse, overview_rows, raw_rows):
         if row["SRR"] in existing:
             continue
 
-        sheet.append([row[column] for column in run_columns])
+        sheet.append([row[column] for column in RUN_COLUMNS])
         existing.add(row["SRR"])
         added+= 1
     
-    add_raw_rows(workbook[raw], gse, raw_rows)
+    add_raw_rows(workbook[RAW], gse, raw_rows)
     return added
 
 def add_raw_rows(sheet, gse, raw_rows):
@@ -117,9 +117,9 @@ def add_raw_rows(sheet, gse, raw_rows):
 def update_study(workbook, summary):
     """Write/rewrite the studies overview
     summary comes from extract.study_summery. A return only reaches a study that's not in workbook or being redone"""
-    sheet= workbook[studies]
-    values= [summary.get(column, "") for column in study_columns]
-    added_on= study_columns.index("Added on")
+    sheet= workbook[STUDIES]
+    values= [summary.get(column, "") for column in STUDY_COLUMNS]
+    added_on= STUDY_COLUMNS.index("Added on")
     values[added_on]= datetime.date.today().isoformat()
 
     # Use a row already there or add one
@@ -156,8 +156,8 @@ def format_sheets(workbook):
                 cell.alignment= Alignment(wrap_text= number in wrapped, vertical= "top")
 
     add_links(workbook)   
-    for name in (studies, runs):
-        add_review(workbook[name], reviewable[name])
+    for name in (STUDIES, RUNS):
+        add_review(workbook[name], REVIEWABLE[name])
 
 def add_review(sheet, columns):
     """Turn a cell red"""
@@ -184,14 +184,14 @@ def link(cell, url):
 
 def add_links(workbook):
     
-    for srr, gse in workbook[runs].iter_rows(min_row= 2, max_col= 2):
+    for srr, gse in workbook[RUNS].iter_rows(min_row= 2, max_col= 2):
         link(srr, SRA_LINK.format(srr.value) if srr.value else None) # added to stop links in empty cells
         link(gse, GEO_LINK.format(gse.value) if gse.value else None)
 
-    STUDIES= workbook[studies]
-    pmid_column= study_columns.index("PMID")
+    studies_sheet= workbook[STUDIES]
+    pmid_column= STUDY_COLUMNS.index("PMID")
 
-    for row in STUDIES.iter_rows(min_row= 2, max_col= pmid_column +1):
+    for row in studies_sheet.iter_rows(min_row= 2, max_col= pmid_column +1):
         gse, pmid= row[0], row[pmid_column]
         link(gse, GEO_LINK.format(gse.value) if gse.value else None)
         
@@ -237,7 +237,7 @@ def save(workbook, path):
 def remove_study(workbook, gse):
     removed= 0
 
-    for name in (studies, runs, raw):
+    for name in (STUDIES, RUNS, RAW):
         sheet= workbook[name]
         header= [cell.value for cell in sheet[1]]
 
@@ -250,6 +250,6 @@ def remove_study(workbook, gse):
             if sheet.cell(number, gse_column).value== gse:
                 sheet.delete_rows(number)
                 
-                if name== runs:
+                if name== RUNS:
                     removed +=1
     return removed

@@ -4,7 +4,7 @@ import csv
 import re
 from pathlib import Path
 
-gse_in_name = re.compile(r"GSE\d+", re.IGNORECASE)
+GSE_IN_NAME= re.compile(r"GSE\d+", re.IGNORECASE)
 
 def read_tsv_folder(folder, skip_gses=()):
     """ Return ({GSE: [run rows]}, [problem messages])
@@ -20,7 +20,7 @@ def read_tsv_folder(folder, skip_gses=()):
     
     # Sorted so the studies are always read in the same order
     for path in sorted(folder.glob("*.tsv")):
-        match= gse_in_name.search(path.name)
+        match= GSE_IN_NAME.search(path.name)
 
         if not match:
             problems.append(f"{path.name}: no GSE number in the file name, skip")
