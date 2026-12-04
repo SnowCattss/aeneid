@@ -3,6 +3,7 @@ import pytest
 from aeneid.extract import (
     build_overview_rows,
     find_time,
+    genotype_from_title,
     plain_number,
     remove_time,
     study_summary,
@@ -195,6 +196,40 @@ def test_percent_treatment(settings):
     run= make_run("SRR1", "x", treatment= "DMSO 0.05percent")
 
     assert row_for(settings, run)[0]["Treatment"]== "DMSO 0.05%"
+
+# ---------- genotype from title ----------
+
+@pytest.mark.parametrize("title, expected", [
+    ("THP1_KO_VSV_6h", "KO"),
+    ("THP1_WT_VSV_0h", "WT"),
+    ("ERHoxa9_sgSpi1_r1", "sgSpi1"),
+    ("shCtrl-rep2", "shCtrl"),
+    ("THP1_DMSO_rep1_ATACseq", ""),     # nothing genotype-like
+    ("KOREA_samples single", ""),       # only whole words, and sg/sh/si need a capital or number after
+    (None, ""),
+])
+def test_genotype_from_title(title, expected):
+    assert genotype_from_title(title)== expected
+
+
+def test_genotype_only_in_title(settings):
+    # Sees it and gets flagged
+    run= make_run("SRR1", "THP1_KO_VSV_6h")
+
+    row= row_for(settings, run)[0]
+
+    assert "genotype (from title): KO" in row["Others"]
+    assert "Others" in row["Review"]
+
+
+def test_labelled_genotype(settings):
+    # labelled wins over one found in title 
+    run= make_run("SRR1", "THP1_KO_VSV_6h", genotype= "PPM1A knockout")
+
+    row= row_for(settings, run)[0]
+
+    assert row["Others"] == "genotype: PPM1A knockout"
+    assert "Others" not in row["Review"]
 
 # ---------- a real study ----------
 

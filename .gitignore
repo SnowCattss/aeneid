@@ -9,6 +9,7 @@ backups/
 ~tmp_*
 gses.txt
 Archive
+.vscode/
 
 # Python
 __pycache__/

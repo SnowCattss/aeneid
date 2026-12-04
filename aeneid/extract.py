@@ -19,6 +19,9 @@ UNIT_NAMES= {
     "d": "d", "day": "d", "days": "d",
 }
 
+GENOTYPE_WORDS= {"wt", "ko", "kd", "oe", "het", "mut"}
+GUIDE_PATTERN= re.compile(r"(?:sg|sh|si)[A-Z0-9][A-Za-z0-9]*")
+
 CONDITION_COLUMNS= ["Cell_line", "Treatment", "Time", "Others"]
 
 def build_overview_rows(gse, runs, settings):
@@ -61,6 +64,7 @@ def overview_row(gse, run, study_has_treatments, varying, settings):
     """Overview values for one run"""
     empty= settings["empty_value"]
     review= []
+    others= build_others(run, varying, settings)
 
     cell_line, source= first_value(run, settings["fields"]["Cell_line"], settings)
 
@@ -72,18 +76,22 @@ def overview_row(gse, run, study_has_treatments, varying, settings):
 
     if check_time and treatment== empty:
         check_treatment= True
-
     if treatment and treatment != empty and len(find_time(treatment))== 1:
         without_time= remove_time(treatment)
-
         if without_time:
             treatment= without_time
             check_treatment= True
-    
     if check_treatment:
         review.append("Treatment")
     if check_time:
         review.append("Time")
+    if not clean(get_field(run, "genotype"), settings):
+        # Some studies only put the genotype in the title (GSE199827: THP1_KO_VSV_6h).
+        genotype= genotype_from_title(run.get("title", ""))
+
+        if genotype:
+            others= "; ".join(part for part in (others, f"genotype (from title): {genotype}") if part)
+            review.append("Others")
 
     return {
         "SRR": run["SRR"],
@@ -92,7 +100,7 @@ def overview_row(gse, run, study_has_treatments, varying, settings):
         "Cell_line": cell_line,
         "Treatment": treatment,
         "Time": time,
-        "Others": build_others(run, varying, settings) or empty,
+        "Others": others or empty,
         "Review": ("NEEDS REVIEW: " + ", ".join(review)) if review else "",
     }
 
@@ -138,6 +146,15 @@ def pick_time(run, treatment, settings):
     if treatment== empty:
         return empty, False
     return "", True
+
+def genotype_from_title(title):
+    found= []
+
+    for word in re.split(r"[_\-\s]+", title or ""):
+        if word.lower() in GENOTYPE_WORDS or GUIDE_PATTERN.fullmatch(word):
+            found.append(word)
+
+    return ", ".join(found)
 
 def remove_time(text):
     return TIME_WITH_JOINER.sub("", text).strip(" ,;:_-")
