@@ -5,6 +5,8 @@ check how aeneas reads GEO, SRA and ENA answers
 """
 
 import csv
+import urllib.error
+import pytest
 
 from aeneid import aeneas
 from aeneid.reader import read_tsv_folder
@@ -178,3 +180,74 @@ def test_failed(monkeypatch, tmp_path):
     aeneas.pull_studies(["GSE1"], tmp_path)
 
     assert (tmp_path / "failed.txt").read_text(encoding= "utf-8").startswith("GSE1\t")
+
+# ---------- SuperSeries ----------
+
+SUPER_SOFT= """^SERIES = GSE10
+!Series_title = The whole paper
+!Series_relation = SuperSeries of: GSE1
+!Series_relation = SuperSeries of: GSE2
+"""
+
+
+def test_subseries_of_lists_the_parts():
+    series= aeneas.parse_soft(SUPER_SOFT)[0]
+
+    assert aeneas.subseries_of(series) == ["GSE1", "GSE2"]
+    assert aeneas.subseries_of(aeneas.parse_soft(SERIES_SOFT)[0]) == []
+
+
+def test_superseries_swapped(monkeypatch, tmp_path):
+    # Superseries swapped for its subseries
+    def download(url, params, tries= 3):
+        if url == aeneas.GEO_URL and params["acc"] == "GSE10" and params["targ"] == "self":
+            return SUPER_SOFT
+        if url == aeneas.GEO_URL and params["acc"] == "GSE2" and params["targ"] == "self":
+            return ""                        # GSE2 fails, to check it's still reported
+        return fake_download(url, params)
+
+    monkeypatch.setattr(aeneas, "download_text", download)
+
+    ready= aeneas.pull_studies(["GSE10"], tmp_path)
+
+    assert ready == ["GSE1"]                                      # the SubSeries, not the SuperSeries
+    assert not (tmp_path / "GSE10_complete_metadata.tsv").exists()
+    assert (tmp_path / "GSE1_complete_metadata.tsv").exists()
+    assert "GSE10: not added, SuperSeries of GSE1, GSE2. Pulled GSE1, GSE2" in (tmp_path / "message.txt").read_text(encoding= "utf-8")
+    assert (tmp_path / "failed.txt").read_text(encoding= "utf-8").startswith("GSE2\t")
+
+
+def test_subseries_already(monkeypatch, tmp_path):
+    # If a subseres is already on the list it shouldn't be pulled again
+    def download(url, params, tries= 3):
+        if url == aeneas.GEO_URL and params["acc"] == "GSE10" and params["targ"] == "self":
+            return SUPER_SOFT
+        return fake_download(url, params)
+
+    monkeypatch.setattr(aeneas, "download_text", download)
+
+    ready= aeneas.pull_studies(["GSE1", "GSE10"], tmp_path)
+
+    assert ready == ["GSE1", "GSE2"]
+    assert "Pulled GSE2 (GSE1 was already on the list)" in (tmp_path / "message.txt").read_text(encoding= "utf-8")
+
+def test_connection_problem(monkeypatch, tmp_path):
+    # Connection issues go into failed.txt
+    def offline(url, params, tries= 3):
+        raise urllib.error.URLError("no internet")
+
+    monkeypatch.setattr(aeneas, "download_text", offline)
+    aeneas.pull_studies(["GSE1"], tmp_path)
+
+    assert "no internet" in (tmp_path / "failed.txt").read_text(encoding= "utf-8")
+
+
+def test_bug_notfail(monkeypatch, tmp_path):
+    # A bug from the code should not be in failed.txt
+    def broken(url, params, tries= 3):
+        raise KeyError("Run")               # what a coding mistake looks like
+
+    monkeypatch.setattr(aeneas, "download_text", broken)
+
+    with pytest.raises(KeyError):
+        aeneas.pull_studies(["GSE1"], tmp_path)

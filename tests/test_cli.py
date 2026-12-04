@@ -47,7 +47,13 @@ def test_build_list(project, monkeypatch):
 def test_build_missing(project, monkeypatch):
     # Build only downloads what is missing
     downloaded= []
-    monkeypatch.setattr(cli, "pull_studies", lambda gses, folder: downloaded.extend(gses))
+
+    def fake_pull(gses, folder):
+        """Stand-in for pull_studies"""
+        downloaded.extend(gses)
+        return []                       # nothing pulled in place of a super
+
+    monkeypatch.setattr(cli, "pull_studies", fake_pull)
 
     run(monkeypatch, *BUILD, "--fetch", "GSE149106", "GSE999")
 
@@ -58,8 +64,8 @@ def test_second_build_skips(project, monkeypatch, capsys):
     # Build skips studies already done
     run(monkeypatch, *BUILD)
     run(monkeypatch, *BUILD)
-
-    assert "No new .tsv files to add" in capsys.readouterr().out
+    
+    assert "Nothing new to add" in capsys.readouterr().out
 
 
 def test_verbose_lists_runs_to_check(project, monkeypatch, capsys):
@@ -89,3 +95,30 @@ def test_missing_list_message(project, monkeypatch):
         run(monkeypatch, *BUILD, "--gse-file", "nope.txt")
 
     assert "nope.txt" in str(stop.value)
+
+def test_no_runs(project, monkeypatch):
+    # a study with no runs kept is left out of the workbook
+    (project / "tsvs" / "GSE5_complete_metadata.tsv").write_text(
+        "SRR\tGSM\tLibraryStrategy\torganism\nSRR9\tGSM9\tHi-C\tHomo sapiens\n", encoding= "utf-8")
+
+    run(monkeypatch, *BUILD)
+
+    assert "GSE5" not in gses_in(project / "out.xlsx")
+    notes= (project / "tsvs" / "message.txt").read_text(encoding= "utf-8")
+    assert "GSE5: not added, no runs kept (1 assay Hi-C)" in notes
+
+def test_subseries_pulled(project, monkeypatch):
+    """Asking for a SuperSeries: pull_studies swaps in its SubSeries, and build adds those"""
+    asked= []
+
+    def fake_pull(gses, folder):
+        """Stand-in for pull_studies"""
+        asked.extend(gses)
+        return ["GSE149106"]
+
+    monkeypatch.setattr(cli, "pull_studies", fake_pull)
+
+    run(monkeypatch, *BUILD, "--fetch", "GSE999")
+
+    assert asked == ["GSE999"]
+    assert gses_in(project / "out.xlsx") == ["GSE149106"]

@@ -1,10 +1,12 @@
 """GSE numbers, list file and .tsv file name. """
 
+import datetime
 import re
 from pathlib import Path
 
 GEO_LINK= "https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc={}"
 TSV_SUFFIX= "_complete_metadata.tsv"
+MESSAGE_FILE= "message.txt"
 
 def clean_gse(text):
     """ 'gse123 ' -> 'GSE123', 123 -> 'GSE123', anything else -> ''"""
@@ -49,3 +51,17 @@ def gse_list(numbers= (), gse_file= None):
 
 def tsv_path(folder, gse):
     return Path(folder) / f"{gse}{TSV_SUFFIX}"
+
+def write_messages(folder, heading, lines):
+    """Add notes that aren't failures to a message file in folder. Appends"""
+    if not lines:
+        return None
+
+    path= Path(folder)/ MESSAGE_FILE
+    stamp= datetime.datetime.now().strftime("%Y-%m-%d %H:%M")
+
+    with open(path, "a", encoding= "utf-8") as handle:
+        handle.write(f"\n# {stamp} {heading}\n")
+        handle.write("\n".join(lines) + "\n")
+
+    return path

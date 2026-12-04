@@ -4,7 +4,7 @@ from pathlib import Path
 
 from . import anchises, extract, links, reader
 from .aeneas import pull_studies
-from .gse import gse_list, tsv_path
+from .gse import gse_list, tsv_path, write_messages
 from .settings import load_settings
 
 
@@ -100,7 +100,9 @@ def run_build(args, settings):
 
     if to_fetch:
         print(f"Downloading {len(to_fetch)} studies into {tsv_dir}")
-        pull_studies(to_fetch, tsv_dir)
+        pulled= pull_studies(to_fetch, tsv_dir)
+
+        wanted+= [gse for gse in pulled if gse not in wanted]
     
     if not tsv_dir.is_dir():
         sys.exit(f"Folder not found: {tsv_dir}; set tsv_dir in settings or use --tsv-dir")
@@ -108,44 +110,43 @@ def run_build(args, settings):
     only= set(wanted + redo) or None
     studies, problems= reader.read_tsv_folder(tsv_dir, skip_gses= done, only_gses= only)
 
-    if not studies and not redone:
-        print("No new .tsv files to add. The workbook wasn't changed")
-
-        for problem in problems:
-            print("  note: " + problem)
-        
-        return
-
     new_gses= []
     total_added= 0
 
     for number, (gse, runs) in enumerate(sorted(studies.items()), start= 1):
         rows, left_out= extract.build_overview_rows(gse, runs, settings)
-        added= anchises.add_runs(book, gse, rows, runs)
         summary= extract.study_summary(gse, runs, rows, left_out)
+
+        # A study with no runs kept adds no data, so is not in workbook
+        if not rows:
+            problems.append(f"{gse}: not added, no runs kept ({summary['Left out']})")
+            print(f" [{number}/{len(studies)}] {gse}: not added (no runs kept)")
+            continue
+
+        added= anchises.add_runs(book, gse, rows, runs)
         anchises.update_study(book, summary)
         total_added += added
         new_gses.append(gse)
-
-        if not rows:
-            problems.append(f"{gse}: no runs kept ({summary['Left out']})")
-        
         print(f" [{number}/{len(studies)}] {gse}: {added} runs added")
 
         if args.verbose:
             show_details(rows, left_out)
-    
+
+    if write_messages(tsv_dir, "build", problems):
+        print(f"Notes (not failures) are in {tsv_dir / 'message.txt'}")
+
+    if not new_gses and not redone:
+        print("Nothing new to add. The workbook wasn't changed")
+        return
+
     anchises.format_sheets(book)
     anchises.save(book, workbook_path)
-    
+
     print(f"\nSaved {workbook_path} ({total_added} new runs from {len(new_gses)} studies)")
     review_count= count_needing_review(book)
 
     if review_count:
         print(f"{review_count} rows on Runs overview need reviewed")
-
-    for problem in problems:
-        print(" note: " + problem)
 
     if settings["offer_to_open_links"] and not args.no_links:
         links.offer_to_open(new_gses)

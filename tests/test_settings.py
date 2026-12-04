@@ -15,8 +15,9 @@ def test_missing(tmp_path, capsys):
 
 def test_setting_win(tmp_path):
     #A settings file setting wins over defaults
-    settings= load_settings(write(tmp_path, "organism: [Homo sapiens]"))
+    settings= load_settings(write(tmp_path, "organisms: [Homo sapiens]"))
 
+    assert settings["organisms"] == ["Homo sapiens"]
     assert settings["assays"]== ["ATAC-seq"]
 
 def test_field_merged(tmp_path):
@@ -46,3 +47,9 @@ def test_defaults_unchanged(tmp_path):
     settings["organisms"].append("Mus muscules")
 
     assert DEFAULTS["organisms"]== before
+
+def test_one_word_list(tmp_path):
+    # One word becomes list
+    settings= load_settings(write(tmp_path, "assays: ATAC-seq\n"))
+
+    assert settings["assays"] == ["ATAC-seq"]

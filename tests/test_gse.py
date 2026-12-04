@@ -1,6 +1,6 @@
 import pytest
 
-from aeneid.gse import clean_gse, gse_list, tsv_path
+from aeneid.gse import clean_gse, gse_list, tsv_path, write_messages
 
 
 @pytest.mark.parametrize("text, expected", [
@@ -45,7 +45,7 @@ def test_gse_joins(tmp_path):
     list_file= tmp_path/ "list.txt"
     list_file.write_text("GSE2\nGSE1\n", encoding= "utf-8")
 
-    assert gse_list(["GSE1"], list_file== ["GSE1", "GSE2"])
+    assert gse_list(["GSE1"], list_file)== ["GSE1", "GSE2"]
 
 def test_gse_missing(tmp_path):
     # missing file error
@@ -55,3 +55,18 @@ def test_gse_missing(tmp_path):
 def test_tsv_name(tmp_path):
     #tsv file name, fetch & build share
     assert tsv_path(tmp_path, "GSE1")== tmp_path/ "GSE1_complete_metadata.tsv"
+
+def test_messages(tmp_path):
+    #Messages are added under a heading
+    write_messages(tmp_path, "fetch", ["GSE1: first"])
+    write_messages(tmp_path, "build", ["GSE2: second"])
+    text= (tmp_path / "message.txt").read_text(encoding= "utf-8")
+
+    assert "fetch\nGSE1: first" in text
+    assert "build\nGSE2: second" in text          # the first run's note is still there
+
+
+def test_no_messages(tmp_path):
+    # No messages means no file
+    assert write_messages(tmp_path, "build", []) is None
+    assert not (tmp_path / "message.txt").exists()

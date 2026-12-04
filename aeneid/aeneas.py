@@ -21,7 +21,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-from .gse import tsv_path
+from .gse import tsv_path, write_messages
 
 GEO_URL= "https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi"
 RUNINFO_URL= "https://trace.ncbi.nlm.nih.gov/Traces/sra-db-be/runinfo"
@@ -74,26 +74,69 @@ def download_text(url, params, tries=3):
     raise RuntimeError(f"gave up after {tries} tries: {full_url}")
 
 def pull_studies(gses, out_dir):
-    """Pull every GSE in list into out_dir"""
+    """Pull every GSE in list into out_dir
+    Superseries has no samples of its own, so it's not saved. Its subseries are added to the end of the given list and message.txt says so
+    """
 
     out_dir.mkdir(parents= True, exist_ok= True)
+    queue= list(gses)
+    ready= []
     failed= []
+    messages= []
 
-    for number, gse in enumerate(gses, start= 1):
-        print(f"\n[{number}/{len(gses)}] {gse}")
-        
+    # queue can grow while looping
+    for number, gse in enumerate(queue, start= 1):
+        print(f"\n[{number}/{len(queue)}] {gse}")
+
         try:
-            pull_one(gse, out_dir)
+            series= get_series(gse)
+            parts= subseries_of(series)
 
-        except Exception as error:  # noqa: BLE001
+            if parts:
+                new= [part for part in parts if part not in queue]
+                queue.extend(new)
+                messages.append(superseries_message(gse, parts, new))
+                print(f"   SuperSeries: pulling its SubSeries instead ({', '.join(parts)})")
+                continue
+        
+            pull_one(gse, out_dir, series)
+            ready.append(gse)
+    
+        except (OSError, RuntimeError, csv.Error) as error:
             print(f"    FAILED: {error}")
             failed.append(f"{gse}\t{error}")
 
-    print(f"\nDone: {len(gses) -len(failed)} of {len(gses)} studies saved in {out_dir}")
+    print(f"\nDone: {len(ready)} studies saved in {out_dir}")
 
     if failed:
-        (out_dir / "failed.txt").write_text("\n".join(failed) + "\n", encoding= "utf-8")
+        (out_dir/ "failed.txt").write_text("\n".join(failed) + "\n", encoding= "utf-8")
         print("GSE's that failed are in failed.txt")
+
+    if write_messages(out_dir, "fetch", messages):
+        print(f"Notes (not failures) are in {out_dir/ 'message.txt'}")
+
+    return ready
+
+def subseries_of(series):
+    parts= []
+
+    for relation in series.get("Series_relation", []):
+        parts.extend(re.findall(r"SuperSeries of:\s*(GSE\d+)", relation, flags= re.IGNORECASE))
+
+    return parts
+
+def superseries_message(gse, parts, new):
+    message= f"{gse}: not added, SuperSeries of {', '.join(parts)}."
+
+    if new:
+        message+= f" Pulled {', '.join(new)}"
+
+    already= [part for part in parts if part not in new]
+
+    if already:
+        message+= f" ({', '.join(already)} {'was' if len(already)== 1 else 'were'} already on the list)"
+
+    return message
 
 def parse_soft(text):
     """Split's GEO's soft text into records, one dict per sample """
@@ -198,10 +241,8 @@ def get_runs(series, samples):
 
     for srp in sorted(study_ids):
         runs.extend(get_runs_for(srp))
-
-     #Keep only runs from this series' samples.
-    runs= [r for r in runs if r.get("Experiment") in wanted_srx]
-
+    
+    # Any of this series samples the SRP lookup missed get looked up one by one
     have= {r.get("Experiment") for r in runs}
 
     for srx in sorted(wanted_srx - have):
@@ -267,7 +308,7 @@ def add_ena_links(links, accession):
     for row in csv.DictReader(io.StringIO(text), delimiter= "\t"):
         links[row.get("run_accession") or accession]= row
 
-def pull_one(gse, out_dir):
+def pull_one(gse, out_dir, series= None):
     """Download everything for one GSE adn write it to GSExxxxx_complete_metadata.tsv"""
 
     series= get_series(gse)
