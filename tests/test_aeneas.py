@@ -6,6 +6,7 @@ check how aeneas reads GEO, SRA and ENA answers
 
 import csv
 import urllib.error
+
 import pytest
 
 from aeneid import aeneas

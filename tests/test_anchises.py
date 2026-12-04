@@ -146,3 +146,4 @@ def test_updating_date(tmp_path):
     assert sheet.max_row == 2                                  # updated, not added again
     assert sheet.cell(2, anchises.STUDY_COLUMNS.index("Conditions") + 1).value == 2
     assert sheet.cell(2, added_on).value == "2020-01-01"
+

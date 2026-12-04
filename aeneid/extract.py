@@ -99,6 +99,7 @@ def overview_row(gse, run, study_has_treatments, varying, settings):
 def pick_treatment(run, study_has_treatments, settings):
     empty= settings["empty_value"]
     treatment, _= first_value(run, settings["fields"]["Treatment"], settings)
+    treatment= tidy_units(treatment)
 
     if treatment:
     # "NT", "untreated", "control" -> None but should be confirmed.
@@ -199,7 +200,6 @@ def get_field(run, column):
     
     return ""
 
-
 def distinct(values):
     seen= []
     
@@ -208,7 +208,6 @@ def distinct(values):
             seen.append(value)
     
     return seen
-
 
 def study_summary(gse, runs, rows, left_out):
     kept_srrs= {row["SRR"] for row in rows}
@@ -240,6 +239,7 @@ def study_summary(gse, runs, rows, left_out):
     }
 
 def suggest_comparison(rows):
+
     """Uses what changes between runs to suggest what the study is looking at"""
     parts= []
 
@@ -253,3 +253,7 @@ def suggest_comparison(rows):
         parts.append("other conditions differ (see Others)")
     
     return "; ".join(parts)
+
+def tidy_units(text):
+    """'DMSO 0.05percent' -> 'DMSO 0.05%'"""
+    return re.sub(r"(\d)\s*percent\b", r"\1%", text, flags= re.IGNORECASE)

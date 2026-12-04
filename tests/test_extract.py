@@ -7,6 +7,7 @@ from aeneid.extract import (
     remove_time,
     study_summary,
     tidy_time,
+    tidy_units,
     why_left_out,
 )
 from aeneid.reader import read_tsv_folder
@@ -177,6 +178,23 @@ def test_growth_protocol(settings):
     assert row_for(settings, *same)[0]["Others"] == "None"
     assert row_for(settings, *differ)[1]["Others"] == "growth_protocol: DMEM"
 
+# ---------- tidy units ----------
+
+@pytest.mark.parametrize("text, expected", [
+    ("DMSO 0.05percent", "DMSO 0.05%"),
+    ("DMSO 0.1 percent", "DMSO 0.1%"),
+    ("5 Percent serum", "5% serum"),
+    ("percentage of cells", "percentage of cells"),   # no number before it is left alone
+])
+def test_tidy_units(text, expected):
+    assert tidy_units(text)== expected
+
+
+def test_percent_treatment(settings):
+    # does the percent in treatment become %
+    run= make_run("SRR1", "x", treatment= "DMSO 0.05percent")
+
+    assert row_for(settings, run)[0]["Treatment"]== "DMSO 0.05%"
 
 # ---------- a real study ----------
 
