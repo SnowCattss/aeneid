@@ -1,3 +1,4 @@
+import logging
 from pathlib import Path
 
 import yaml
@@ -10,12 +11,13 @@ def write(tmp_path, text):
     path.write_text(text, encoding= "utf-8")
     return path
 
-def test_missing(tmp_path, capsys):
+def test_missing(tmp_path, caplog):
     #missing settings file give defaults
+    caplog.set_level(logging.INFO, logger= "aeneid")
     settings= load_settings(tmp_path/ "nope.yaml")
 
     assert settings["assays"]== DEFAULTS["assays"]
-    assert "using the default settings" in capsys.readouterr().out
+    assert "using the default settings" in caplog.text
 
 def test_setting_win(tmp_path):
     #A settings file setting wins over defaults
@@ -31,12 +33,12 @@ def test_field_merged(tmp_path):
     assert settings["fields"]["Time"]== ["hours"]
     assert settings["fields"]["Cell_line"]== DEFAULTS["fields"]["Cell_line"]
 
-def test_unknown_setting(tmp_path, capsys):
+def test_unknown_setting(tmp_path, caplog):
     # Unknown settings are ignored with note
     settings= load_settings(write(tmp_path, "others_fields: [genotype]\n"))
 
     assert "others_fields" not in settings
-    assert "Ignoring unknown setting 'others_fields'" in capsys.readouterr().out
+    assert "Ignoring unknown setting 'others_fields'" in caplog.text
 
 def test_values_lowercase(tmp_path):
     #values compared later are lowercase

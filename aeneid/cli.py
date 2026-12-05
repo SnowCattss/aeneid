@@ -1,4 +1,5 @@
 import argparse
+import logging
 import sys
 from pathlib import Path
 
@@ -39,7 +40,7 @@ def main():
     build.add_argument("--no-links", action= "store_true", help= "Don't offer to open the GEO pages after fetching")
 
     args= parser.parse_args()
-
+    setup_logging(getattr(args, "verbose", False))
     settings= load_settings(args.settings)
 
     try:
@@ -55,6 +56,14 @@ def main():
         # User Ctrl+C
         sys.exit("\nAborted.")
 
+def setup_logging(verbose= False):
+    """Messages from the other modules print as plain lines; -v adds the details"""
+    handler= logging.StreamHandler(sys.stdout)
+    handler.setFormatter(logging.Formatter("%(message)s"))
+
+    package= logging.getLogger("aeneid")
+    package.handlers= [handler]     # replaced each run, so nothing prints twice
+    package.setLevel(logging.DEBUG if verbose else logging.INFO)
 
 def run_fetch(args, settings):
     """ Download every study into the --out folder"""

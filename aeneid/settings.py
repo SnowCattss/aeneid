@@ -1,10 +1,13 @@
 """Load settings.yaml and fill in anything it leaves out"""
 
 import copy
+import logging
 import sys
 from pathlib import Path
 
 import yaml
+
+log= logging.getLogger(__name__)
 
 DEFAULTS= {
     "tsv_dir": "GEO Metadata",
@@ -33,7 +36,7 @@ def load_settings(path):
     path= Path(path)
 
     if not path.exists():
-        print(f"No {path.name} found, using the default settings")
+        log.info(f"No {path.name} found, using the default settings")
         return settings
 
     try:
@@ -48,7 +51,7 @@ def load_settings(path):
     for key, value in user.items():
         
         if key not in DEFAULTS:
-            print(f"Ignoring unknown setting '{key}' in {path.name} (typo?)")
+            log.warning(f"Ignoring unknown setting '{key}' in {path.name} (typo?)")
             continue
 
         if isinstance(DEFAULTS[key], list) and isinstance(value, str):

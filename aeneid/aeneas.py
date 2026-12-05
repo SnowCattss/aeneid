@@ -12,6 +12,7 @@ Used by aeneid fetch & aeneid build --fetch
 
 import csv
 import io
+import logging
 import re
 import socket
 import ssl
@@ -22,6 +23,8 @@ import urllib.parse
 import urllib.request
 
 from .gse import tsv_path, write_messages
+
+log= logging.getLogger(__name__)
 
 GEO_URL= "https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi"
 RUNINFO_URL= "https://trace.ncbi.nlm.nih.gov/Traces/sra-db-be/runinfo"
@@ -49,7 +52,7 @@ def download_text(url, params, tries=3):
         
         except urllib.error.HTTPError as error:
             if error.code== 429 or error.code>= 500:
-                print(f"    server busy ({error.code}), retrying...")
+                log.info(f"    server busy ({error.code}), retrying...")
                 time.sleep(2 * attempt)
                 continue
             
@@ -61,14 +64,14 @@ def download_text(url, params, tries=3):
 
             if attempt== tries:
                 raise
-            print(f"    connection problem ({error.reason}), retrying...")
+            log.info(f"    connection problem ({error.reason}), retrying...")
             time.sleep(2 * attempt)
 
         except socket.timeout:
             # Server conneded but stopped responding
             if attempt== tries:
                 raise
-            print("    timed out, retrying...")
+            log.info("    timed out, retrying...")
             time.sleep(2* attempt)
 
     raise RuntimeError(f"gave up after {tries} tries: {full_url}")
@@ -86,7 +89,7 @@ def pull_studies(gses, out_dir):
 
     # queue can grow while looping
     for number, gse in enumerate(queue, start= 1):
-        print(f"\n[{number}/{len(queue)}] {gse}")
+        log.info(f"\n[{number}/{len(queue)}] {gse}")
 
         try:
             series= get_series(gse)
@@ -96,24 +99,24 @@ def pull_studies(gses, out_dir):
                 new= [part for part in parts if part not in queue]
                 queue.extend(new)
                 messages.append(superseries_message(gse, parts, new))
-                print(f"   SuperSeries: pulling its SubSeries instead ({', '.join(parts)})")
+                log.info(f"   SuperSeries: pulling its SubSeries instead ({', '.join(parts)})")
                 continue
         
             pull_one(gse, out_dir, series)
             ready.append(gse)
     
         except (OSError, RuntimeError, csv.Error) as error:
-            print(f"    FAILED: {error}")
+            log.info(f"    FAILED: {error}")
             failed.append(f"{gse}\t{error}")
 
-    print(f"\nDone: {len(ready)} studies saved in {out_dir}")
+    log.info(f"\nDone: {len(ready)} studies saved in {out_dir}")
 
     if failed:
         (out_dir/ "failed.txt").write_text("\n".join(failed) + "\n", encoding= "utf-8")
-        print("GSE's that failed are in failed.txt")
+        log.info("GSE's that failed are in failed.txt")
 
     if write_messages(out_dir, "fetch", messages):
-        print(f"Notes (not failures) are in {out_dir/ 'message.txt'}")
+        log.info(f"Notes (not failures) are in {out_dir/ 'message.txt'}")
 
     return ready
 
@@ -266,7 +269,7 @@ def get_runs_for(accession):
             return runs
         
     except (urllib.error.URLError, RuntimeError) as error:
-        print(f"     Direct SRA lookup field for {accession} ({error}), trying E-utilities")
+        log.info(f"     Direct SRA lookup field for {accession} ({error}), trying E-utilities")
 
     found= download_text(EUTILS_URL + "esearch.fcgi",
                           {"db": "sra", "term": accession, "retmax": 10000})
@@ -302,7 +305,7 @@ def add_ena_links(links, accession):
         text= download_text(ENA_URL, {"accession": accession, "result": "read_run", "format": "tsv", "fields": ENA_FIELDS})
 
     except (OSError, RuntimeError) as error:
-        print(f"  no ENA links for {accession} ({error})")
+        log.info(f"  no ENA links for {accession} ({error})")
         return
 
     for row in csv.DictReader(io.StringIO(text), delimiter= "\t"):
@@ -313,10 +316,10 @@ def pull_one(gse, out_dir, series= None):
 
     series= series or get_series(gse)
     samples= get_samples(gse)
-    print(f"    {len(samples)} samlpes in GEO")
+    log.info(f"    {len(samples)} samlpes in GEO")
 
     runs= get_runs(series, samples)
-    print(f"    {len(runs)} runs in SRA")
+    log.info(f"    {len(runs)} runs in SRA")
 
     if not runs:
         raise RuntimeError("No SRA runs found")
@@ -365,5 +368,5 @@ def pull_one(gse, out_dir, series= None):
         writer.writeheader()
         writer.writerows(rows)
     
-    print(f"     saved {out_file.name}")
+    log.info(f"     saved {out_file.name}")
     return len(rows)

@@ -1,8 +1,11 @@
 """GSE numbers, list file and .tsv file name. """
 
 import datetime
+import logging
 import re
 from pathlib import Path
+
+log= logging.getLogger(__name__)
 
 GEO_LINK= "https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc={}"
 TSV_SUFFIX= "_complete_metadata.tsv"
@@ -44,7 +47,7 @@ def gse_list(numbers= (), gse_file= None):
                 found.append(gse)
             
             else: 
-                print(f"Skipping {part!r} in {gse_file}: not a GSE number")
+                log.warning(f"Skipping {part!r} in {gse_file}: not a GSE number")
     
     #dict keep key order and cant repeat
     return list(dict.fromkeys(found))

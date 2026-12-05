@@ -139,3 +139,8 @@ def test_version(monkeypatch, capsys):
         run(monkeypatch, "--version")
 
     assert "aeneid 0." in capsys.readouterr().out
+
+def test_messages_reach_terminal(project, monkeypatch, capsys):
+    # Messages logged by the other modules still print when aeneid runs
+    run(monkeypatch, *BUILD)
+    assert "No settings.yaml found, using the default settings" in capsys.readouterr().out

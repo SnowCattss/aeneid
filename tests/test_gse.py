@@ -32,13 +32,13 @@ def test_gse_separator(tmp_path):
 
     assert gse_list(gse_file= list_file)== ["GSE172299", "GSE172335", "GSE1", "GSE2", "GSE3"]
 
-def test_gse_skip_bad(tmp_path, capsys):
+def test_gse_skip_bad(tmp_path, caplog):
     #skips bad lines and says so
     list_file= tmp_path/ "list.txt"
     list_file.write_text("GSE1\nGSM2\n", encoding= "utf-8")
 
     assert gse_list(gse_file= list_file)== ["GSE1"]
-    assert "Skipping 'GSM2'" in capsys.readouterr().out
+    assert "Skipping 'GSM2'" in caplog.text
 
 def test_gse_joins(tmp_path):
     #Joining typed numbers and a file
