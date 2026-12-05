@@ -136,7 +136,7 @@ aeneid build --help                     # build switches
 | `extract.py`  | the rules that make each overview row                |
 | `anchises.py` | write and merge the Excel workbook                   |
 | `links.py`    | offer to open GEO pages                              |
-| `deps.py`     | check that openpyxl and pyyaml are installed         |
+| `gse.py`      | GSE numbers, list files, .tsv names, message.txt     |
 
 
 ## Known limitations
