@@ -4,9 +4,11 @@ from aeneid.extract import (
     build_overview_rows,
     find_time,
     genotype_from_title,
+    others_that_differ,
     plain_number,
     remove_time,
     study_summary,
+    suggest_comparison,
     tidy_cell_line,
     tidy_time,
     tidy_units,
@@ -179,7 +181,50 @@ def test_growth_protocol(settings):
     differ= [make_run("SRR1", "a", growth_protocol= "RPMI"), make_run("SRR2", "b", growth_protocol= "DMEM")]
 
     assert row_for(settings, *same)[0]["Others"] == "None"
-    assert row_for(settings, *differ)[1]["Others"] == "growth_protocol: DMEM"
+    assert row_for(settings, *differ)[0]["Others"] == "growth_protocol: version 1 of 2 (see Raw)"
+    assert row_for(settings, *differ)[1]["Others"] == "growth_protocol: version 2 of 2 (see Raw)"
+
+# ---------- comparing conditions ----------
+
+def test_growth_protocol_compared(settings):
+    # Each line has its own medium, but within a line it's the same: not a condition
+    thp1= make_run("SRR1", "a", growth_protocol= "RPMI", **{"cell.line": "THP-1"})
+    opm2= make_run("SRR2", "b", growth_protocol= "IMDM", **{"cell.line": "OPM2"})
+
+    rows= row_for(settings, thp1, opm2)
+
+    assert [row["Others"] for row in rows]== ["None", "None"]
+
+def rows_like(*rows):
+    """Overview rows with only the columns the comparison looks at"""
+    return [dict(zip(["Cell_line", "Treatment", "Time", "Others"], row)) for row in rows]
+
+def test_others_that_differ():
+    rows= rows_like(("THP-1", "None", "None", "genotype: WT; batch: 1"),
+                    ("THP-1", "None", "None", "genotype: KO; batch: 1"))
+
+    assert others_that_differ(rows) == ["genotype"]
+
+def test_comparison_for_one_cell_line():
+    rows= rows_like(("THP-1", "None", "None", "genotype: WT"),
+                    ("THP-1", "Mtb", "48h", "genotype: KO"))
+
+    assert suggest_comparison(rows) == "Treatment: None vs Mtb; Time: None vs 48h; genotype differs (see Others)"
+
+def test_comparison_is_grouped():
+    # Per cell line
+    rows= rows_like(("THP1", "DMSO", "6h", "None"), ("THP1", "CCS1477", "6h", "None"),
+                    ("OPM2", "DMSO", "6h", "None"), ("OPM2", "DMSO", "48h", "None"))
+
+    assert suggest_comparison(rows)== ("Cell line: THP1 vs OPM2 | THP1: Treatment: DMSO vs CCS1477"
+                                        " | OPM2: Time: 6h vs 48h")
+
+def test_cell_line_with_one():
+    # Condition is only in the in the cell line list
+    rows= rows_like(("THP1", "DMSO", "6h", "None"), ("THP1", "PMA", "6h", "None"),
+                    ("Jurkat", "None", "None", "None"))
+
+    assert suggest_comparison(rows)== "Cell line: THP1 vs Jurkat | THP1: Treatment: DMSO vs PMA"
 
 # ---------- tidy units ----------
 

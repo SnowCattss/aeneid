@@ -45,13 +45,24 @@ def build_overview_rows(gse, runs, settings):
         if treatment and treatment.lower() not in settings["untreated_values"] and treatment not in study_treatments:
             study_treatments.append(treatment)
 
-    varying= []
-    
-    for column in settings["varying_fields"]:
-        values= {clean(get_field(run, column), settings) for run in kept}
+    # varying_fields are compared within each cell line, so a field that only differs because the cell lines differ (GSE207355: AML vs myeloma media) isn't a condition
+    by_cell_line= {}
 
-        if len(values) >1:
-            varying.append(column)
+    for run in kept:
+        cell_line= pick_cell_line(run, settings)[0]
+        by_cell_line.setdefault(cell_line, []).append(run)
+
+    # {cell line: {column: {text: version number}}}, only for the fields that differ
+    varying= {}
+
+    for cell_line, group in by_cell_line.items():
+        varying[cell_line]= {}
+
+        for column in settings["varying_fields"]:
+            texts= distinct(clean(get_field(run, column), settings) for run in group)
+
+            if len(texts)> 1:
+                varying[cell_line][column]= {text: number for number, text in enumerate(texts, start= 1)}
 
     rows= [overview_row(gse, run, study_treatments, varying, settings) for run in kept]
     return rows, left_out
@@ -89,8 +100,8 @@ def overview_row(gse, run, study_treatments, varying, settings):
             treatment= without_time
             check_treatment= True
 
-    others= build_others(run, varying, settings)
-
+    others= build_others(run, varying.get(cell_line, {}), settings)
+    
     # A treatment at 0h is untreated baseline.
     # Others keeps which treatment it's the baseline for
     # (GSE172299: brequinar and estrogen withdrawal) don't merge into one condition.
@@ -220,14 +231,21 @@ def plain_number(text):
     return str(int(number)) if number.is_integer() else str(number)
 
 def build_others(run, varying, settings):
+    """other_fields as 'name: value'. varying fields are too long to copy, so they're shown as a version number: 'growth_protocol: version 2 of 2 (see Raw)'"""
     parts= []
 
-    for column in settings["other_fields"] + varying:
+    for column in settings["other_fields"]:
         value= clean(get_field(run, column), settings)
 
         if value:
             parts.append(f"{column}: {value}")
-    
+
+    for column, versions in varying.items():
+        text= clean(get_field(run, column), settings)
+
+        if text:
+            parts.append(f"{column}: version {versions[text]} of {len(versions)} (see Raw)")
+
     return "; ".join(parts)
 
 def first_value(run, columns, settings):
@@ -297,20 +315,58 @@ def study_summary(gse, runs, rows, left_out):
     }
 
 def suggest_comparison(rows):
+    """What changes between runs, one cell line at a time, so one line's treatments aren't read as another's"""
+    groups= {}
 
-    """Uses what changes between runs to suggest what the study is looking at"""
+    for row in rows:
+        groups.setdefault(row["Cell_line"], []).append(row)
+
     parts= []
 
-    for column in ("Cell_line", "Treatment", "Time"):
-        values= distinct(row[column] for row in rows)
+    if len(groups)> 1:
+        parts.append(f"Cell line: {' vs '.join(groups)}")
 
-        if len(values) >1:
-            parts.append(f"{column.replace('_', ' ')}: {' vs '.join(values)}")
-    
-    if len(distinct(row["Others"] for row in rows)) >1:
-        parts.append("other conditions differ (see Others)")
-    
-    return "; ".join(parts)
+    for cell_line, group in groups.items():
+        changes= []
+
+        for column in ("Treatment", "Time"):
+            values= distinct(row[column] for row in group)
+
+            if len(values)> 1:
+                changes.append(f"{column}: {' vs '.join(values)}")
+
+        differing= others_that_differ(group)
+
+        if differing:
+            verb= "differs" if len(differing)== 1 else "differ"
+            changes.append(f"{', '.join(differing)} {verb} (see Others)")
+
+        if changes and len(groups)== 1:
+            parts.append("; ".join(changes))
+        elif changes:
+            parts.append(f"{cell_line}: " + "; ".join(changes))
+
+    return " | ".join(parts)
+
+def others_that_differ(rows):
+    """Names of the Others fields that aren't the same in every run: 'genotype: WT; batch: 1' vs 'genotype: KO; batch: 1' -> ['genotype']"""
+    split= []
+
+    for row in rows:
+        fields= {}
+
+        for part in row["Others"].split("; "):
+            if ": " in part:
+                name, value= part.split(": ", 1)
+                fields[name]= value
+
+        split.append(fields)
+
+    names= distinct(name for fields in split for name in fields)
+
+    # "baseline for" is already shown by Treatment: None vs the treatment
+    return [name for name in names
+            if name != "baseline for" and len({fields.get(name) for fields in split})> 1]
 
 def tidy_units(text):
     """'DMSO 0.05percent' -> 'DMSO 0.05%'"""
