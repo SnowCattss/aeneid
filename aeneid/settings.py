@@ -21,7 +21,7 @@ DEFAULTS= {
     "other_fields": ["genotype", "sgrna", "stimulation", "transfection"],
     "varying_fields": ["growth_protocol"],
     "ignore_values": ["n/a", "na", "--", "-", "hg19", "hg38"],
-    "untreated_values": ["nt", "untreated", "control", "none", "no treatment", "mock"],
+    "untreated_values": ["nt", "untreated", "control", "none", "no treatment", "mock", "uninfected"],
     "offer_to_open_links": True,
 }
 

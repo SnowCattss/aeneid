@@ -39,7 +39,7 @@ varying_fields: [growth_protocol]
 ignore_values: ["n/a", na, "--", "-", hg19, hg38]
 
 # Treatement values that are control/untreated
-untreated_values: [nt, untreated, control, none, no treatment, mock]
+untreated_values: [nt, untreated, control, none, no treatment, mock, "uninfected"]
 
 # After a build, does it ask to open the links of each new study
 offer_to_open_links: true
