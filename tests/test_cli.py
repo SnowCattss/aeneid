@@ -122,3 +122,14 @@ def test_subseries_pulled(project, monkeypatch):
 
     assert asked == ["GSE999"]
     assert gses_in(project / "out.xlsx") == ["GSE149106"]
+
+def test_checked_rows_are_not_counted(project, monkeypatch):
+    run(monkeypatch, *BUILD, "--fetch", "GSE149106")
+    book= anchises.open_or_create(project / "out.xlsx")
+    sheet= book[anchises.RUNS]
+    review= anchises.RUN_COLUMNS.index("Review") + 1
+    before= cli.count_needing_review(book)
+
+    sheet.cell(2, review, "checked, Treatment is fine")    # a person checked this row
+
+    assert cli.count_needing_review(book) == before - 1

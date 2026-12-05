@@ -158,8 +158,7 @@ def show_details(rows, left_out):
     
     for row in rows:
         if row["Review"]:
-            columns= row["Review"].split(": ", 1)[-1]
-            print(f"    check {row['SRR']} ({row['Title']}): {columns}")
+            print(f"    check {row['SRR']} ({row['Title']}): {', '.join(row['Review'])}")
 
 
 def count_needing_review(book):
@@ -167,4 +166,6 @@ def count_needing_review(book):
     sheet= book[anchises.RUNS]
     review_column= [cell.value for cell in sheet[1]].index("Review")
 
-    return sum(1 for row in sheet.iter_rows(min_row= 2, values_only= True) if row[review_column])
+    # Only rows still marked NEEDS REVIEW count; a checked row has it deleted
+    return sum(1 for row in sheet.iter_rows(min_row= 2, values_only= True)
+               if str(row[review_column] or "").upper().startswith(anchises.REVIEW_PREFIX))

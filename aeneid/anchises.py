@@ -32,6 +32,7 @@ REVIEWABLE= {
 }
 
 WRAPPED= {STUDIES:["What the experiment compares"], RUNS: ["Others"]}
+REVIEW_PREFIX= "NEEDS REVIEW: "
 
 RED= PatternFill(bgColor="FFF4B6B6")
 HEADER_FILL= PatternFill("solid", fgColor="305496")
@@ -80,6 +81,7 @@ def add_runs(workbook, gse, overview_rows, raw_rows):
         if row["SRR"] in existing:
             continue
 
+        row= {**row, "Review": review_text(row["Review"])}
         sheet.append([row[column] for column in RUN_COLUMNS])
         existing.add(row["SRR"])
         added+= 1
@@ -109,11 +111,15 @@ def add_raw_rows(sheet, gse, raw_rows):
         sheet.append([run.get(column, "") for column in header])
         existing.add(run["SRR"]) 
 
+def review_text(review):
+    """['Treatment', 'Time'] -> 'NEEDS REVIEW: Treatment, Time', [] -> ''"""
+    return REVIEW_PREFIX + ", ".join(review) if review else ""
 
 def update_study(workbook, summary):
     """Write/rewrite the studies overview
     summary comes from extract.study_summery. A return only reaches a study that's not in workbook or being redone"""
     sheet= workbook[STUDIES]
+    summary= {**summary, "Review": review_text(summary.get("Review", []))}
     values= [summary.get(column, "") for column in STUDY_COLUMNS]
     added_on= STUDY_COLUMNS.index("Added on")
     values[added_on]= datetime.date.today().isoformat()
@@ -156,16 +162,19 @@ def format_sheets(workbook):
         add_review(workbook[name], REVIEWABLE[name])
 
 def add_review(sheet, columns):
-    """Turn a cell red"""
+    """Turn a cell red while its column is listed after NEEDS REVIEW: in the Review cell.
+    Once NEEDS REVIEW: is deleted (or the whole cell), the red goes."""
     header= [cell.value for cell in sheet[1]]
-    review_letter= get_column_letter(header.index("Review") + 1)
+    review= f"${get_column_letter(header.index('Review') + 1)}2"
+    after_prefix= len(REVIEW_PREFIX) + 1
 
     #Clears rules first
     sheet.conditional_formatting= ConditionalFormattingList()
 
     for name in columns:
         letter= get_column_letter(header.index(name) +1)
-        formula= f'ISNUMBER(SEARCH("{name}",${review_letter}2))'
+        # Looks for ", Time," in ", Treatment, Time," so a name can't match part of another
+        formula= (f'AND(LEFT({review},{len(REVIEW_PREFIX)})="{REVIEW_PREFIX}",'f'ISNUMBER(FIND(", {name},",", "&MID({review},{after_prefix},1000)&",")))')
         sheet.conditional_formatting.add(f"{letter}2:{letter}1048576",
                                         FormulaRule(formula= [formula], fill= RED))
     

@@ -131,7 +131,7 @@ def overview_row(gse, run, study_treatments, varying, settings):
         "Treatment": treatment,
         "Time": time,
         "Others": others or empty,
-        "Review": ("NEEDS REVIEW: " + ", ".join(review)) if review else "",
+        "Review": review,
     }
 
 def pick_treatment(run, study_treatments, settings):
@@ -291,13 +291,15 @@ def study_summary(gse, runs, rows, left_out):
 
     layouts= sorted({run.get("LibraryLayout", "").title() for run in kept_runs} - {""})
     conditions= {tuple(row[column] for column in CONDITION_COLUMNS) for row in rows}
-    review= ["What the experiment compares"]
 
-    if any("Cell_line" in row["Review"] for row in rows):
-        review.insert(0, "Cell line(s)")
+    flagged= {name for row in rows for name in row["Review"]}
+    review= []
 
-    if any(name in row["Review"] for row in rows for name in ("Treatment", "Time", "Others")):
-        review.insert(-1, "Conditions")
+    if "Cell_line" in flagged:
+        review.append("Cell line(s)")
+    if flagged & {"Treatment", "Time", "Others"}:
+        review.append("Conditions")
+    review.append("What the experiment compares")
 
     first= runs[0]
     return {
@@ -308,7 +310,7 @@ def study_summary(gse, runs, rows, left_out):
         "Runs (SRR)": len(rows),
         "Library layout": " / ".join(layouts),
         "What the experiment compares": suggest_comparison(rows),
-        "Review": "NEEDS REVIEW: " + ", ".join(review),
+        "Review": review,
         "Series title": first.get("series_title", ""),
         "PMID": first.get("series_pubmed_id", ""),
         "Left out": "; ".join(f"{count} {reason}" for reason, count in sorted(left_out.items())),

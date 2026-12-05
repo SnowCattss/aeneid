@@ -120,7 +120,7 @@ def test_red_rules(workbook):
     formulas= " ".join(rule.formula[0] for cf in rules for rule in cf.rules)
 
     for name in anchises.REVIEWABLE[anchises.RUNS]:
-        assert f'"{name}"' in formulas
+        assert f'", {name},"' in formulas
 
 
 def test_linked(workbook):
@@ -147,3 +147,10 @@ def test_updating_date(tmp_path):
     assert sheet.cell(2, anchises.STUDY_COLUMNS.index("Conditions") + 1).value == 2
     assert sheet.cell(2, added_on).value == "2020-01-01"
 
+@pytest.mark.parametrize("review, expected", [
+    (["Treatment", "Time"], "NEEDS REVIEW: Treatment, Time"),
+    ([], ""),
+])
+
+def test_review_text(review, expected):
+    assert anchises.review_text(review) == expected

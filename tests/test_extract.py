@@ -104,7 +104,7 @@ def test_labelled(settings):
     row= row_for(settings, run)[0]
 
     assert (row["Cell_line"], row["Treatment"], row["Time"]) == ("HeLa", "DMSO", "24h")
-    assert row["Review"] == ""
+    assert row["Review"] == []
 
 
 def test_vague(settings):
@@ -122,7 +122,7 @@ def test_time_move(settings):
     row= row_for(settings, run)[0]
 
     assert (row["Treatment"], row["Time"]) == ("20 mM NAG", "24h")
-    assert row["Review"] == "NEEDS REVIEW: Treatment, Time"
+    assert row["Review"] == ["Treatment", "Time"]
 
 
 def test_two_times(settings):
@@ -156,8 +156,7 @@ def test_untreated(settings):
     row= row_for(settings, treated, plain)[1]
 
     assert (row["Treatment"], row["Time"]) == ("None", "None")
-    assert row["Review"] == ""
-
+    assert row["Review"] == []
 
 def test_time_in_title(settings):
     # If a time is in the title it should be pulled out
@@ -166,7 +165,7 @@ def test_time_in_title(settings):
     row= row_for(settings, treated, plain)[1]
 
     assert (row["Treatment"], row["Time"]) == ("None", "4h")
-    assert row["Review"] == "NEEDS REVIEW: Treatment, Time"
+    assert row["Review"] == ["Treatment", "Time"]
 
 
 def test_other_fields(settings):
