@@ -43,3 +43,10 @@ untreated_values: [nt, untreated, control, none, no treatment, mock, "uninfected
 
 # After a build, does it ask to open the links of each new study
 offer_to_open_links: true
+
+# NCBI API key and email, for faster E-utilities requests (10 a second instead of 3).
+# Get a key under NCBI account settings -> API Key Management. Keep it out of git:
+# put it in your own settings.yaml, not this example file
+
+ncbi_api_key: "" #Only add in a copied settings file (not settings.example.yaml)
+ncbi_email: ""   #Only add in a copied settings file (not settings.example.yaml)

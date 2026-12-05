@@ -26,6 +26,8 @@ DEFAULTS= {
     "ignore_values": ["n/a", "na", "--", "-", "hg19", "hg38"],
     "untreated_values": ["nt", "untreated", "control", "none", "no treatment", "mock", "uninfected"],
     "offer_to_open_links": True,
+    "ncbi_api_key": "",
+    "ncbi_email": "",
 }
 # ---------- Main Functions ----------
 def load_settings(path):

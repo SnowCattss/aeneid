@@ -7,9 +7,10 @@ import webbrowser
 from pathlib import Path
 
 from . import __version__, anchises
-from .aeneas import CertificateError, pull_studies
+from .aeneas import pull_studies
 from .build import build_workbook
 from .gse import GEO_LINK, gse_list
+from .net import CertificateError, configure
 from .settings import load_settings
 
 # ---------- Main Functions ----------
@@ -23,7 +24,7 @@ def main():
 
     try:
         settings= load_settings(args.settings)
-        
+        configure(settings)
         if args.command== "fetch":
             run_fetch(args, settings)
         elif args.command== "build":
