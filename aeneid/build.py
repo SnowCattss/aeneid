@@ -8,6 +8,8 @@ from .gse import tsv_path, write_messages
 
 log= logging.getLogger(__name__)
 
+# ---------- Classes ---------
+
 @dataclass
 class BuildResult:
     """What a build did, workbook isnt saved yet"""
@@ -19,6 +21,8 @@ class BuildResult:
     def changed(self):
         """true if there is anything to save""" 
         return bool(self.added or self.redone)
+
+# ---------- Main Functions ----------
 
 def build_workbook(tsv_dir, workbook_path, settings, wanted= (), redo=()):
     """Add studies from tsv_dir to the workbook
@@ -87,6 +91,8 @@ def build_workbook(tsv_dir, workbook_path, settings, wanted= (), redo=()):
         anchises.format_sheets(workbook)
 
     return result
+
+# ---------- Helper Functions ----------
 
 def log_details(rows, left_out):
     """What was left out and which runs need checking (with why). Show with -v"""

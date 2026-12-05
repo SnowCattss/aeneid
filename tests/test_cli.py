@@ -153,3 +153,11 @@ def test_broken_settings_message(project, monkeypatch):
         run(monkeypatch, *BUILD, "--settings", "bad.yaml")
 
     assert "bad.yaml has an error" in str(stop.value)
+
+def test_make_parser_reads_options():
+# The options can be read without running anything, which the docs step relies on
+    args= cli.make_parser().parse_args(["build", "--redo", "GSE1", "-v"])
+
+    assert args.command== "build"
+    assert args.redo== ["GSE1"]
+    assert args.verbose

@@ -1,3 +1,5 @@
+"""The 'aeneid' command: options & what is printed. The actual work is in other modules"""
+
 import argparse
 import logging
 import sys
@@ -10,39 +12,12 @@ from .build import build_workbook
 from .gse import GEO_LINK, gse_list
 from .settings import load_settings
 
+# ---------- Main Functions ----------
 
 
 def main():
-    parser= argparse.ArgumentParser( 
-        prog= "aeneid", add_help=False,
-        description= "Collect GEO/SRA run metadata and build one Excel workbook.")
-    parser.add_argument("-h", "--help", action="help", help="show this help")
-    parser.add_argument("--version", action= "version", version= f"aeneid {__version__}")
-
-    """Each subcommand gets its own help option "--help" 
-    dest = "command" stores what subcommand was used in args.command"""
-
-    commands= parser.add_subparsers( dest= "command", required= True)
-    
-    common= argparse.ArgumentParser(add_help= False)
-    common.add_argument("-h", "--help", action= "help", help= "Show this help page")
-    common.add_argument("--settings", default= "settings.yaml", metavar= "FILE", help= "settings file (defaults: settings.yaml)")
-
-    fetch= commands.add_parser("fetch", parents= [common], add_help=False, help= "Download metadata for GEO studies, no workbook")
-    fetch.add_argument("gse", nargs= "*", help= "GSE numbers, e.g. GSE######")
-    fetch.add_argument("--gse-file", help= "Uses text file with GSE numbers, one per line")
-    fetch.add_argument("--out", metavar="output_folder", default= None, help= "Folder to save the .tsv files in (default: tsv_dir in settings)")
-
-    build= commands.add_parser("build", parents= [common], add_help=False, help= "Read the .tsv folder, update the workbook")
-    build.add_argument("--fetch", default= [], metavar="GSE#", nargs= "*", help= "Download first, then update workbook.")
-    build.add_argument("--gse-file", metavar="Input File", help= "Uses text file with GSE numbers, downloads them, then updates workbook")
-    build.add_argument("--redo", nargs="+", default= [], metavar= "GSE", help= "Remove given studies from the workbook and add them again (replaces any edits in thier rows)")
-    build.add_argument("--tsv-dir", metavar= "FOLDER", help= "folder with the .tsv files (default: tsv_dir in settings)")
-    build.add_argument("--workbook", metavar= "FILE NAME", help= "workbook to wrtie (default: workbook in settings)")
-    build.add_argument("-v", "--verbose", action= "store_true", help= "list every run marked NEEDS REVIEW and every run left out")
-    build.add_argument("--no-links", action= "store_true", help= "Don't offer to open the GEO pages after fetching")
-
-    args= parser.parse_args()
+    """Entry point for 'aeneid' command"""
+    args= make_parser().parse_args()
     setup_logging(getattr(args, "verbose", False))
 
 
@@ -60,19 +35,43 @@ def main():
         # User Ctrl+C
         sys.exit("\nAborted.")
 
-def setup_logging(verbose= False):
-    """Messages from the other modules print as plain lines; -v adds details"""
-    handler= logging.StreamHandler(sys.stdout)
-    handler.setFormatter(logging.Formatter("%(message)s"))
+def make_parser():
+    """Every command and option"""
+    parser= argparse.ArgumentParser( 
+        prog= "aeneid", add_help=False,
+        description= "Collect GEO/SRA run metadata and build one Excel workbook.")
+    parser.add_argument("-h", "--help", action="help", help="show this help")
+    parser.add_argument("--version", action= "version", version= f"aeneid {__version__}")
 
-    package= logging.getLogger("aeneid")
-    package.handlers= [handler]     # replaced each run, so nothing prints twice
-    package.setLevel(logging.DEBUG if verbose else logging.INFO)
+    # dest= "command" stores which subcommand was used in args.command
+    commands= parser.add_subparsers( dest= "command", required= True)
+    
+    # Options every subcommand has
+    common= argparse.ArgumentParser(add_help= False)
+    common.add_argument("-h", "--help", action= "help", help= "Show this help page")
+    common.add_argument("--settings", default= "settings.yaml", metavar= "FILE", 
+                        help= "settings file (defaults: settings.yaml)")
+
+    fetch= commands.add_parser("fetch", parents= [common], add_help=False, help= "download metadata for GEO studies, no workbook")
+    fetch.add_argument("gse", nargs= "*", help= "gse numbers, e.g. GSE######")
+    fetch.add_argument("--gse-file", help= "text file of GSE numbers (new lines, spaces, commas or semicolons)")
+    fetch.add_argument("--out", metavar="FOLDER", default= None, help= "folder to save the .tsv files in (default: tsv_dir in settings)")
+
+    build= commands.add_parser("build", parents= [common], add_help=False, help= "read the .tsv folder, update the workbook")
+    build.add_argument("--fetch", default= [], metavar="GSE", nargs= "*", help= "download first, then update workbook.")
+    build.add_argument("--gse-file", metavar="FILE", help= "text file of GSE numbers to download and add")
+    build.add_argument("--redo", nargs="+", default= [], metavar= "GSE", help= "remove given studies from the workbook and add them again (replaces any edits in their rows)")
+    build.add_argument("--tsv-dir", metavar= "FOLDER", help= "folder with the .tsv files (default: tsv_dir in settings)")
+    build.add_argument("--workbook", metavar= "FILE", help= "workbook to write (default: workbook in settings)")
+    build.add_argument("-v", "--verbose", action= "store_true", help= "list every run marked NEEDS REVIEW and every run left out")
+    build.add_argument("--no-links", action= "store_true", help= "don't offer to open the GEO pages after fetching")
+
+    return parser
 
 def run_fetch(args, settings):
     """ Download every study into the --out folder"""
-
     gses= gse_list(args.gse, args.gse_file)
+
     if not gses:
         sys.exit("Give at least one GSE number, or --gse-file. See: aeneid fetch --help")
 
@@ -101,6 +100,17 @@ def run_build(args, settings):
 
     if settings["offer_to_open_links"] and not args.no_links:
         offer_to_open(list(result.added))
+
+# ---------- Helper Functions ----------
+
+def setup_logging(verbose= False):
+    """Messages from the other modules print as plain lines; -v adds details"""
+    handler= logging.StreamHandler(sys.stdout)
+    handler.setFormatter(logging.Formatter("%(message)s"))
+
+    package= logging.getLogger("aeneid")
+    package.handlers= [handler]     # replaced each run, so nothing prints twice
+    package.setLevel(logging.DEBUG if verbose else logging.INFO)
 
 def save_with_retry(workbook, path):
     """Save, asking to close the file and try again if it's open in Excel"""
@@ -136,22 +146,3 @@ def offer_to_open(gses):
         if not webbrowser.open_new_tab(url):
             print("Couldn't find a web browser. Use the links above or in the workbook")
             return
-
-def show_details(rows, left_out):
-    """for -v: what was left out and what runs need checked and why"""
-    for reason, count in sorted(left_out.items()):
-        print(f"    left out: {count} runs ({reason})")
-    
-    for row in rows:
-        if row["Review"]:
-            print(f"    check {row['SRR']} ({row['Title']}): {', '.join(row['Review'])}")
-
-
-def count_needing_review(book):
-    
-    sheet= book[anchises.RUNS]
-    review_column= [cell.value for cell in sheet[1]].index("Review")
-
-    # Only rows still marked NEEDS REVIEW count; a checked row has it deleted
-    return sum(1 for row in sheet.iter_rows(min_row= 2, values_only= True)
-               if str(row[review_column] or "").upper().startswith(anchises.REVIEW_PREFIX))

@@ -36,6 +36,7 @@ ENA_FIELDS= ",".join(("run_accession",) + FASTQ_FIELDS)
 # NCBI allows 3 requests per second without an API key
 PAUSE_SECONDS= 0.4
 
+# ---------- Classes ----------
 class CertificateError(Exception):
     """Python can't check the server's certificate. Every download would fail, so the run stops"""
 
