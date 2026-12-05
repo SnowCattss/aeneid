@@ -171,6 +171,20 @@ def test_pull_one_writes(monkeypatch, tmp_path):
     assert len(studies["GSE1"]) == 2
     assert problems == []
 
+def test_pull_one_uses_given(monkeypatch, tmp_path):
+    # A series already downloaded isn't downloaded again
+    asked= []
+
+    def counting_download(url, params, tries= 3):
+        asked.append(params.get("targ"))
+        return fake_download(url, params)
+
+    monkeypatch.setattr(aeneas, "download_text", counting_download)
+    series= aeneas.parse_soft(SERIES_SOFT)[0]
+
+    aeneas.pull_one("GSE1", tmp_path, series)
+
+    assert "self" not in asked
 
 def test_failed(monkeypatch, tmp_path):
     # Goes into failed.txt

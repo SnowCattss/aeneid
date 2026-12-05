@@ -2,7 +2,7 @@ import argparse
 import sys
 from pathlib import Path
 
-from . import anchises, extract, links, reader
+from . import __version__, anchises, extract, links, reader
 from .aeneas import pull_studies
 from .gse import gse_list, tsv_path, write_messages
 from .settings import load_settings
@@ -21,6 +21,7 @@ def main():
     
     common= argparse.ArgumentParser(add_help= False)
     common.add_argument("-h", "--help", action= "help", help= "Show this help page")
+    parser.add_argument("--version", action= "version", version= f"aeneid {__version__}")
     common.add_argument("--settings", default= "settings.yaml", metavar= "FILE", help= "settings file (defaults: settings.yaml)")
 
     fetch= commands.add_parser("fetch", parents= [common], add_help=False, help= "Download metadata for GEO studies, no workbook")

@@ -311,7 +311,7 @@ def add_ena_links(links, accession):
 def pull_one(gse, out_dir, series= None):
     """Download everything for one GSE adn write it to GSExxxxx_complete_metadata.tsv"""
 
-    series= get_series(gse)
+    series= series or get_series(gse)
     samples= get_samples(gse)
     print(f"    {len(samples)} samlpes in GEO")
 

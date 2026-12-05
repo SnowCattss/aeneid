@@ -1,4 +1,6 @@
-#Lets tool run as : python3 -m aeneid build
+"""Lets the tool run as: python -m aeneid build"""
+
 from .cli import main
 
-main()
+if __name__== "__main__":
+    main()

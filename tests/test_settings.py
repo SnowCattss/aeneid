@@ -1,3 +1,7 @@
+from pathlib import Path
+
+import yaml
+
 from aeneid.settings import DEFAULTS, load_settings
 
 
@@ -53,3 +57,10 @@ def test_one_word_list(tmp_path):
     settings= load_settings(write(tmp_path, "assays: ATAC-seq\n"))
 
     assert settings["assays"] == ["ATAC-seq"]
+
+def test_example_matches_defaults():
+    # settings.example.yaml lists every setting, with the same values as DEFAULTS
+    example= Path(__file__).parent.parent / "settings.example.yaml"
+    values= yaml.safe_load(example.read_text(encoding= "utf-8"))
+
+    assert values== DEFAULTS

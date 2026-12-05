@@ -133,3 +133,9 @@ def test_checked_rows_are_not_counted(project, monkeypatch):
     sheet.cell(2, review, "checked, Treatment is fine")    # a person checked this row
 
     assert cli.count_needing_review(book) == before - 1
+
+def test_version(monkeypatch, capsys):
+    with pytest.raises(SystemExit):
+        run(monkeypatch, "--version")
+
+    assert "aeneid 0." in capsys.readouterr().out
