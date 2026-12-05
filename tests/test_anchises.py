@@ -26,20 +26,17 @@ def build(path, data_dir, settings, redo= ()):
     anchises.save(book, path)
     return openpyxl.load_workbook(path)
 
-
 @pytest.fixture
 def workbook(tmp_path, data_dir, settings):
     """workbook built once from the test data, saved in a tmp folder"""
     path= tmp_path / "test.xlsx"
     return build(path, data_dir, settings), path
 
-
 def column(sheet, name):
     """Every value under one header"""
     header= [cell.value for cell in sheet[1]]
     index= header.index(name)
     return [row[index] for row in sheet.iter_rows(min_row= 2, values_only= True)]
-
 
 def test_three(workbook):
     # Tests three sheets with the right headers
@@ -49,7 +46,6 @@ def test_three(workbook):
     assert [cell.value for cell in book[anchises.RUNS][1]] == anchises.RUN_COLUMNS
     assert [cell.value for cell in book[anchises.STUDIES][1]] == anchises.STUDY_COLUMNS
 
-
 def test_every_kept_run(workbook):
     # Every run should be on overview once
     book, _= workbook
@@ -58,18 +54,15 @@ def test_every_kept_run(workbook):
     assert len(srrs) == 2 + 8 + 22
     assert len(set(srrs)) == len(srrs)
 
-
 def test_raw(workbook):
     # Keeps all runs, even if left out
     book, _= workbook
     assert len(column(book[anchises.RAW], "SRR")) == 28 + 8 + 22
 
-
 def test_study_counts(workbook):
     # Study counts are saved as numbers not anything else
     book, _= workbook
     assert all(isinstance(value, int) for value in column(book[anchises.STUDIES], "Runs (SRR)"))
-
 
 def test_rebuilding(workbook, data_dir, settings):
     # Rebuild should keep edits and not add anything else
@@ -82,7 +75,6 @@ def test_rebuilding(workbook, data_dir, settings):
 
     assert book[anchises.RUNS].max_row == count
     assert book[anchises.RUNS]["D2"].value == "edited by hand"
-
 
 def test_redo_replace(workbook, data_dir, settings):
     # Redo should only replace one study
@@ -104,14 +96,12 @@ def test_redo_replace(workbook, data_dir, settings):
 
     assert sheet.max_row - 1 == 32          # no runs lost or doubled
 
-
 def test_backup(workbook, data_dir, settings):
     # Backup is made before overwriting
     _, path= workbook
     build(path, data_dir, settings)
 
     assert len(list((path.parent / "backups").glob("test_*.xlsx"))) == 1
-
 
 def test_red_rules(workbook):
     # Red should cover every reviewable columns
@@ -122,7 +112,6 @@ def test_red_rules(workbook):
     for name in anchises.REVIEWABLE[anchises.RUNS]:
         assert f'", {name},"' in formulas
 
-
 def test_linked(workbook):
     # SRR and GSE should be linked
     book, _= workbook
@@ -130,7 +119,6 @@ def test_linked(workbook):
 
     assert srr.hyperlink.target.endswith(srr.value)
     assert gse.hyperlink.target.endswith(gse.value)
-
 
 def test_updating_date(tmp_path):
     # A study keeps it's first added on date
@@ -146,6 +134,23 @@ def test_updating_date(tmp_path):
     assert sheet.max_row == 2                                  # updated, not added again
     assert sheet.cell(2, anchises.STUDY_COLUMNS.index("Conditions") + 1).value == 2
     assert sheet.cell(2, added_on).value == "2020-01-01"
+
+def test_redo_keeps(workbook, data_dir, settings):
+    # Redo keeps added on date
+    book, path= workbook
+    sheet= book[anchises.STUDIES]
+    added_on= anchises.STUDY_COLUMNS.index("Added on") + 1
+    count= sheet.max_row
+
+    for number in range(2, sheet.max_row + 1):
+        sheet.cell(number, added_on, "2020-01-01")
+    book.save(path)
+
+    book= build(path, data_dir, settings, redo= ["GSE149106"])
+    sheet= book[anchises.STUDIES]
+
+    assert sheet.max_row == count                       # same studies, none added again
+    assert set(column(sheet, "Added on")) == {"2020-01-01"}
 
 @pytest.mark.parametrize("review, expected", [
     (["Treatment", "Time"], "NEEDS REVIEW: Treatment, Time"),

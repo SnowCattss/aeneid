@@ -240,9 +240,11 @@ def save(workbook, path):
                 raise SystemExit("Aborted and not saved. Original file unchanged.")
     
 def remove_study(workbook, gse):
+    """Delete a study's runs from Runs overview and Raw. Its Studies overview row stays,
+    so update_study rewrites it in place and keeps its Added on date."""
     removed= 0
 
-    for name in (STUDIES, RUNS, RAW):
+    for name in (RUNS, RAW):
         sheet= workbook[name]
         header= [cell.value for cell in sheet[1]]
 
