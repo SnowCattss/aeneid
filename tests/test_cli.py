@@ -4,7 +4,7 @@ import sys
 import openpyxl
 import pytest
 
-from aeneid import anchises, cli
+from aeneid import anchises, build, cli
 
 
 @pytest.fixture
@@ -53,7 +53,7 @@ def test_build_missing(project, monkeypatch):
         downloaded.extend(gses)
         return []                       # nothing pulled in place of a super
 
-    monkeypatch.setattr(cli, "pull_studies", fake_pull)
+    monkeypatch.setattr(build, "pull_studies", fake_pull)
 
     run(monkeypatch, *BUILD, "--fetch", "GSE149106", "GSE999")
 
@@ -116,7 +116,7 @@ def test_subseries_pulled(project, monkeypatch):
         asked.extend(gses)
         return ["GSE149106"]
 
-    monkeypatch.setattr(cli, "pull_studies", fake_pull)
+    monkeypatch.setattr(build, "pull_studies", fake_pull)
 
     run(monkeypatch, *BUILD, "--fetch", "GSE999")
 
@@ -128,11 +128,11 @@ def test_checked_rows_are_not_counted(project, monkeypatch):
     book= anchises.open_or_create(project / "out.xlsx")
     sheet= book[anchises.RUNS]
     review= anchises.RUN_COLUMNS.index("Review") + 1
-    before= cli.count_needing_review(book)
+    before= anchises.count_needing_review(book)
 
     sheet.cell(2, review, "checked, Treatment is fine")    # a person checked this row
 
-    assert cli.count_needing_review(book) == before - 1
+    assert anchises.count_needing_review(book) == before - 1
 
 def test_version(monkeypatch, capsys):
     with pytest.raises(SystemExit):

@@ -257,3 +257,11 @@ def remove_study(workbook, gse):
                 if name== RUNS:
                     removed +=1
     return removed
+
+def count_needing_review(workbook):
+    """Rows on Runs overview still marked NEEDS REVIEW. A checked row has it deleted"""
+    sheet= workbook[RUNS]
+    review= [cell.value for cell in sheet[1]].index("Review")
+
+    return sum(1 for row in sheet.iter_rows(min_row= 2, values_only= True)
+               if str(row[review] or "").upper().startswith(REVIEW_PREFIX))

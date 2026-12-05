@@ -4,10 +4,12 @@ import sys
 import webbrowser
 from pathlib import Path
 
-from . import __version__, anchises, extract, reader
+from . import __version__, anchises
 from .aeneas import CertificateError, pull_studies
-from .gse import GEO_LINK, gse_list, tsv_path, write_messages
+from .build import build_workbook
+from .gse import GEO_LINK, gse_list
 from .settings import load_settings
+
 
 
 def main():
@@ -15,6 +17,7 @@ def main():
         prog= "aeneid", add_help=False,
         description= "Collect GEO/SRA run metadata and build one Excel workbook.")
     parser.add_argument("-h", "--help", action="help", help="show this help")
+    parser.add_argument("--version", action= "version", version= f"aeneid {__version__}")
 
     """Each subcommand gets its own help option "--help" 
     dest = "command" stores what subcommand was used in args.command"""
@@ -23,7 +26,6 @@ def main():
     
     common= argparse.ArgumentParser(add_help= False)
     common.add_argument("-h", "--help", action= "help", help= "Show this help page")
-    parser.add_argument("--version", action= "version", version= f"aeneid {__version__}")
     common.add_argument("--settings", default= "settings.yaml", metavar= "FILE", help= "settings file (defaults: settings.yaml)")
 
     fetch= commands.add_parser("fetch", parents= [common], add_help=False, help= "Download metadata for GEO studies, no workbook")
@@ -49,7 +51,6 @@ def main():
         
         if args.command== "fetch":
             run_fetch(args, settings)
-
         elif args.command== "build":
             run_build(args, settings)
 
@@ -60,7 +61,7 @@ def main():
         sys.exit("\nAborted.")
 
 def setup_logging(verbose= False):
-    """Messages from the other modules print as plain lines; -v adds the details"""
+    """Messages from the other modules print as plain lines; -v adds details"""
     handler= logging.StreamHandler(sys.stdout)
     handler.setFormatter(logging.Formatter("%(message)s"))
 
@@ -80,108 +81,26 @@ def run_fetch(args, settings):
     pull_studies(gses, out_dir)
 
 def run_build(args, settings):
-    tsv_dir= Path(args.tsv_dir or settings["tsv_dir"])
+    """Update the workbook, save, say what changed"""
     workbook_path= Path(args.workbook or settings["workbook"])
-
-    book= anchises.open_or_create(workbook_path)
-    done= anchises.gses_already_done(book)
-
-    #work out the lists once
     wanted= gse_list(args.fetch, args.gse_file)
     redo= gse_list(args.redo)
+    result= build_workbook(args.tsv_dir or settings["tsv_dir"], workbook_path, settings, wanted, redo)
 
-    redone= False
-    
-    for gse in redo:
-        if gse not in done:
-            print(f"{gse} isn't in the workbook; it will just be added")
-            continue
-
-        if not tsv_path(tsv_dir, gse).exists() and gse not in wanted:
-            print(f"Not redoing {gse}: no .tsv found in {tsv_dir}")
-            continue
-            
-        removed= anchises.remove_study(book, gse)
-        done.discard(gse)
-        redone= True
-        print(f"Redoing {gse}: removed its {removed} runs")
-    
-    if done:
-        print(f"{len(done)} studies are already in {workbook_path.name}, skipping them")
-
-    to_fetch= [gse for gse in wanted if gse not in done and not tsv_path(tsv_dir, gse).exists()]
-
-    if to_fetch:
-        print(f"Downloading {len(to_fetch)} studies into {tsv_dir}")
-        pulled= pull_studies(to_fetch, tsv_dir)
-
-        wanted+= [gse for gse in pulled if gse not in wanted]
-    
-    if not tsv_dir.is_dir():
-        sys.exit(f"Folder not found: {tsv_dir}; set tsv_dir in settings or use --tsv-dir")
-    
-    only= set(wanted + redo) or None
-    studies, problems= reader.read_tsv_folder(tsv_dir, skip_gses= done, only_gses= only)
-
-    new_gses= []
-    total_added= 0
-
-    for number, (gse, runs) in enumerate(sorted(studies.items()), start= 1):
-        rows, left_out= extract.build_overview_rows(gse, runs, settings)
-        summary= extract.study_summary(gse, runs, rows, left_out)
-
-        # A study with no runs kept adds no data, so is not in workbook
-        if not rows:
-            problems.append(f"{gse}: not added, no runs kept ({summary['Left out']})")
-            print(f" [{number}/{len(studies)}] {gse}: not added (no runs kept)")
-            continue
-
-        added= anchises.add_runs(book, gse, rows, runs)
-        anchises.update_study(book, summary)
-        total_added += added
-        new_gses.append(gse)
-        print(f" [{number}/{len(studies)}] {gse}: {added} runs added")
-
-        if args.verbose:
-            show_details(rows, left_out)
-
-    if write_messages(tsv_dir, "build", problems):
-        print(f"Notes (not failures) are in {tsv_dir / 'message.txt'}")
-
-    if not new_gses and not redone:
-        print("Nothing new to add. The workbook wasn't changed")
+    if not result.changed:
+        print("Nothing new to add. the workbook wasn't changed")
         return
+    
+    save_with_retry(result.workbook, workbook_path)
+    print(f"\nSaved {workbook_path} ({sum(result.added.values())} new runs from {len(result.added)} studies)")
 
-    anchises.format_sheets(book)
-    save_with_retry(book, workbook_path)
-
-    print(f"\nSaved {workbook_path} ({total_added} new runs from {len(new_gses)} studies)")
-    review_count= count_needing_review(book)
-
+    review_count= anchises.count_needing_review(result.workbook)
+    
     if review_count:
         print(f"{review_count} rows on Runs overview need reviewed")
 
     if settings["offer_to_open_links"] and not args.no_links:
-        offer_to_open(new_gses)
-    
-def show_details(rows, left_out):
-    """for -v: what was left out and what runs need checked and why"""
-    for reason, count in sorted(left_out.items()):
-        print(f"    left out: {count} runs ({reason})")
-    
-    for row in rows:
-        if row["Review"]:
-            print(f"    check {row['SRR']} ({row['Title']}): {', '.join(row['Review'])}")
-
-
-def count_needing_review(book):
-    
-    sheet= book[anchises.RUNS]
-    review_column= [cell.value for cell in sheet[1]].index("Review")
-
-    # Only rows still marked NEEDS REVIEW count; a checked row has it deleted
-    return sum(1 for row in sheet.iter_rows(min_row= 2, values_only= True)
-               if str(row[review_column] or "").upper().startswith(anchises.REVIEW_PREFIX))
+        offer_to_open(list(result.added))
 
 def save_with_retry(workbook, path):
     """Save, asking to close the file and try again if it's open in Excel"""
@@ -217,3 +136,22 @@ def offer_to_open(gses):
         if not webbrowser.open_new_tab(url):
             print("Couldn't find a web browser. Use the links above or in the workbook")
             return
+
+def show_details(rows, left_out):
+    """for -v: what was left out and what runs need checked and why"""
+    for reason, count in sorted(left_out.items()):
+        print(f"    left out: {count} runs ({reason})")
+    
+    for row in rows:
+        if row["Review"]:
+            print(f"    check {row['SRR']} ({row['Title']}): {', '.join(row['Review'])}")
+
+
+def count_needing_review(book):
+    
+    sheet= book[anchises.RUNS]
+    review_column= [cell.value for cell in sheet[1]].index("Review")
+
+    # Only rows still marked NEEDS REVIEW count; a checked row has it deleted
+    return sum(1 for row in sheet.iter_rows(min_row= 2, values_only= True)
+               if str(row[review_column] or "").upper().startswith(anchises.REVIEW_PREFIX))
