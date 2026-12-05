@@ -144,3 +144,12 @@ def test_messages_reach_terminal(project, monkeypatch, capsys):
     # Messages logged by the other modules still print when aeneid runs
     run(monkeypatch, *BUILD)
     assert "No settings.yaml found, using the default settings" in capsys.readouterr().out
+
+def test_broken_settings_message(project, monkeypatch):
+    # A broken settings file stops with a message, not a traceback
+    (project / "bad.yaml").write_text("assays: [ATAC-seq\n", encoding= "utf-8")
+
+    with pytest.raises(SystemExit) as stop:
+        run(monkeypatch, *BUILD, "--settings", "bad.yaml")
+
+    assert "bad.yaml has an error" in str(stop.value)

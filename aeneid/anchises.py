@@ -216,28 +216,25 @@ def fit_columns(sheet, most= 60, check_rows= 500):
     for number, width in widths.items():
         sheet.column_dimensions[get_column_letter(number)].width= min(width+2, most)
 
-def save(workbook, path):
+def save(workbook, path, backup= True):
+    """Back up the old file, then save. Writes a temporary file first, so a failed save
+    never leaves a half workbook. Raises PermissionError if the file is open"""
     path= Path(path)
 
-    if path.exists():
+    if backup and path.exists():
         backups= path.parent / "backups"
         backups.mkdir(exist_ok= True)
         stamp= datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
         shutil.copy2(path, backups / f"{path.stem}_{stamp}{path.suffix}")
 
     temp= path.with_name("~tmp_" + path.name)
-    while True:
-        try:
-            workbook.save(temp)
-            os.replace(temp, path)
-            return
-        except PermissionError:
-            answer= input(f"Cant save {path.name}. If open, close and press enter to try again. q to quit:")
 
-            if answer.strip().lower()== "q":
-                if temp.exists():
-                    temp.unlink()
-                raise SystemExit("Aborted and not saved. Original file unchanged.")
+    try:
+        workbook.save(temp)
+        os.replace(temp, path)
+    except PermissionError:
+        temp.unlink(missing_ok= True)
+        raise
     
 def remove_study(workbook, gse):
     """Delete a study's runs from Runs overview and Raw. Its Studies overview row stays,

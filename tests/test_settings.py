@@ -1,6 +1,7 @@
 import logging
 from pathlib import Path
 
+import pytest
 import yaml
 
 from aeneid.settings import DEFAULTS, load_settings
@@ -66,3 +67,8 @@ def test_example_matches_defaults():
     values= yaml.safe_load(example.read_text(encoding= "utf-8"))
 
     assert values== DEFAULTS
+
+def test_broken_file(tmp_path):
+    # A settings file YAML can't read stops with the file's name
+    with pytest.raises(ValueError, match= "settings.yaml has an error"):
+        load_settings(write(tmp_path, "assays: [ATAC-seq\n"))

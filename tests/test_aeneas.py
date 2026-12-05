@@ -5,6 +5,7 @@ check how aeneas reads GEO, SRA and ENA answers
 """
 
 import csv
+import ssl
 import urllib.error
 
 import pytest
@@ -266,3 +267,14 @@ def test_bug_notfail(monkeypatch, tmp_path):
 
     with pytest.raises(KeyError):
         aeneas.pull_studies(["GSE1"], tmp_path)
+    
+def test_certificate_problem_stops(monkeypatch):
+    # A certificate problem would fail every download, so it isn't retried or put in failed.txt
+    def bad_certificate(request, timeout):
+        raise urllib.error.URLError(ssl.SSLError("certificate verify failed"))
+
+    monkeypatch.setattr(aeneas.urllib.request, "urlopen", bad_certificate)
+    monkeypatch.setattr(aeneas, "PAUSE_SECONDS", 0)
+
+    with pytest.raises(aeneas.CertificateError):
+        aeneas.download_text(aeneas.GEO_URL, {"acc": "GSE1"})

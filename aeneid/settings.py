@@ -2,7 +2,6 @@
 
 import copy
 import logging
-import sys
 from pathlib import Path
 
 import yaml
@@ -43,10 +42,10 @@ def load_settings(path):
         user= yaml.safe_load(path.read_text(encoding="utf-8")) or {}
     
     except yaml.YAMLError as error:
-        sys.exit(f"{path.name} has an error :\n{error}")
+        raise ValueError(f"{path.name} has an error:\n{error}") from error
 
     if not isinstance(user, dict):
-        sys.exit(f"{path.name} should be a list of 'name: value' linse")
+        raise ValueError(f"{path.name} should be a list of 'name: value' lines")  # noqa: TRY004
 
     for key, value in user.items():
         

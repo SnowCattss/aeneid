@@ -1,11 +1,12 @@
 import argparse
 import logging
 import sys
+import webbrowser
 from pathlib import Path
 
-from . import __version__, anchises, extract, links, reader
-from .aeneas import pull_studies
-from .gse import gse_list, tsv_path, write_messages
+from . import __version__, anchises, extract, reader
+from .aeneas import CertificateError, pull_studies
+from .gse import GEO_LINK, gse_list, tsv_path, write_messages
 from .settings import load_settings
 
 
@@ -41,16 +42,18 @@ def main():
 
     args= parser.parse_args()
     setup_logging(getattr(args, "verbose", False))
-    settings= load_settings(args.settings)
+
 
     try:
+        settings= load_settings(args.settings)
+        
         if args.command== "fetch":
             run_fetch(args, settings)
 
         elif args.command== "build":
             run_build(args, settings)
 
-    except (ValueError, FileNotFoundError) as error:
+    except (ValueError, FileNotFoundError, CertificateError) as error:
         sys.exit(str(error))
     except KeyboardInterrupt:
         # User Ctrl+C
@@ -150,7 +153,7 @@ def run_build(args, settings):
         return
 
     anchises.format_sheets(book)
-    anchises.save(book, workbook_path)
+    save_with_retry(book, workbook_path)
 
     print(f"\nSaved {workbook_path} ({total_added} new runs from {len(new_gses)} studies)")
     review_count= count_needing_review(book)
@@ -159,7 +162,7 @@ def run_build(args, settings):
         print(f"{review_count} rows on Runs overview need reviewed")
 
     if settings["offer_to_open_links"] and not args.no_links:
-        links.offer_to_open(new_gses)
+        offer_to_open(new_gses)
     
 def show_details(rows, left_out):
     """for -v: what was left out and what runs need checked and why"""
@@ -179,3 +182,38 @@ def count_needing_review(book):
     # Only rows still marked NEEDS REVIEW count; a checked row has it deleted
     return sum(1 for row in sheet.iter_rows(min_row= 2, values_only= True)
                if str(row[review_column] or "").upper().startswith(anchises.REVIEW_PREFIX))
+
+def save_with_retry(workbook, path):
+    """Save, asking to close the file and try again if it's open in Excel"""
+    backup= True
+
+    while True:
+        try:
+            anchises.save(workbook, path, backup= backup)
+            return
+        except PermissionError:
+            backup= False           # the first try already made the backup
+            answer= input(f"Can't save {path.name}. If it's open, close it and press Enter to try again, or q to quit: ")
+
+            if answer.strip().lower()== "q":
+                sys.exit("Not saved. The original file is unchanged.")
+
+def offer_to_open(gses):
+    """List the GEO pages of the new studies and open them if the answer is yes"""
+    if not gses:
+        return
+
+    urls= [GEO_LINK.format(gse) for gse in gses]
+    print(f"\nGEO pages for the {len(urls)} new studies:")
+
+    for url in urls:
+        print("  " + url)
+
+    if input(f"Open these {len(urls)} pages in the browser? [y/n]: ").strip().lower() != "y":
+        print("The GSE cells in the workbook have the links")
+        return
+
+    for url in urls:
+        if not webbrowser.open_new_tab(url):
+            print("Couldn't find a web browser. Use the links above or in the workbook")
+            return

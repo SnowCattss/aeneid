@@ -16,7 +16,6 @@ import logging
 import re
 import socket
 import ssl
-import sys
 import time
 import urllib.error
 import urllib.parse
@@ -35,6 +34,8 @@ ENA_FIELDS = "run_accession,fastq_ftp,fastq_aspera,fastq_md5"
 
 # NCBI allows 3 requests per second without an API key
 PAUSE_SECONDS= 0.4
+class CertificateError(Exception):
+    """Python can't check the server's certificate. Every download would fail, so the run stops"""
 
 def download_text(url, params, tries=3):
     """Download a webpage as text """
@@ -60,7 +61,7 @@ def download_text(url, params, tries=3):
         
         except urllib.error.URLError as error:
             if isinstance(error.reason, ssl.SSLError):
-                sys.exit("\nCertification Error. See ReadMe")
+                raise CertificateError("Certificate error. See the README") from error
 
             if attempt== tries:
                 raise

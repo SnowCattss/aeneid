@@ -159,3 +159,18 @@ def test_redo_keeps(workbook, data_dir, settings):
 
 def test_review_text(review, expected):
     assert anchises.review_text(review) == expected
+
+def test_save_open_file(tmp_path, monkeypatch):
+    # A file open in Excel raises PermissionError and leaves no temporary file behind
+    path= tmp_path / "test.xlsx"
+    book= anchises.open_or_create(path)
+
+    def locked(source, target):
+        raise PermissionError("file is open")
+
+    monkeypatch.setattr(anchises.os, "replace", locked)
+
+    with pytest.raises(PermissionError):
+        anchises.save(book, path)
+
+    assert list(tmp_path.iterdir())== []
