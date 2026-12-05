@@ -14,6 +14,8 @@ from openpyxl.utils import get_column_letter
 
 from .gse import GEO_LINK
 
+# ---------- Constants ----------
+
 STUDIES= "Studies overview"
 RUNS= "Runs overview"
 RAW= "Raw"
@@ -43,7 +45,10 @@ LINK_FONT= Font(color="0563C1", underline="single")
 SRA_LINK= "https://www.ncbi.nlm.nih.gov/sra/{}"
 PUBMED_LINK= "https://pubmed.ncbi.nlm.nih.gov/{}/"
 
+# ---------- Main Functions ----------
+
 def open_or_create(path):
+    """Open the workbook, or start a new one, with the three sheets and their headers"""
     path= Path(path)
 
     if path.exists():
@@ -51,9 +56,6 @@ def open_or_create(path):
         with warnings.catch_warnings():
             warnings.simplefilter("ignore", UserWarning)
             workbook= openpyxl.load_workbook(path)
-    
-
-    
     else:
         workbook= openpyxl.Workbook()
         workbook.remove(workbook.active) # Removes the empty sheet it spawns with
@@ -66,12 +68,21 @@ def open_or_create(path):
     return workbook
 
 def gses_already_done(workbook):
+    """Every GSE in Studies overview"""
     sheet= workbook[STUDIES]
 
     return {row[0] for row in sheet.iter_rows(min_row= 2, values_only= True) if row[0]}
 
+def count_needing_review(workbook):
+    """Rows on Runs overview still marked NEEDS REVIEW. A checked row has it deleted"""
+    sheet= workbook[RUNS]
+    review= header(sheet).index("Review")
+
+    return sum(1 for row in sheet.iter_rows(min_row= 2, values_only= True)
+               if str(row[review] or "").upper().startswith(REVIEW_PREFIX))
+
 def add_runs(workbook, gse, overview_rows, raw_rows):
-    """Append new runs to Runs overview and raw. Skips any already there"""
+    """Append new runs to Runs overview and Raw. Skips any already there. Return how many were added"""
     sheet= workbook[RUNS]
     existing= {row[0] for row in sheet.iter_rows(min_row= 2, values_only= True) if row [0]}
     added= 0
@@ -88,32 +99,6 @@ def add_runs(workbook, gse, overview_rows, raw_rows):
     
     add_raw_rows(workbook[RAW], gse, raw_rows)
     return added
-
-def add_raw_rows(sheet, gse, raw_rows):
-    """append raw runs. Adds a new column if a run has one not seen"""
-    header= [cell.value for cell in sheet[1] if cell.value]
-    existing= set()
-
-    if "SRR" in header:
-        srr_index= header.index("SRR")
-        existing= {row[srr_index] for row in sheet.iter_rows(min_row=2, values_only= True)}
-
-    for run in raw_rows:
-        if run["SRR"] in existing:
-            continue
-        run= {"GSE": gse, **run}
-
-        for column in run:
-            if column not in header:
-                header.append(column)
-                sheet.cell(1, len(header), column)
-            
-        sheet.append([run.get(column, "") for column in header])
-        existing.add(run["SRR"]) 
-
-def review_text(review):
-    """['Treatment', 'Time'] -> 'NEEDS REVIEW: Treatment, Time', [] -> ''"""
-    return REVIEW_PREFIX + ", ".join(review) if review else ""
 
 def update_study(workbook, summary):
     """Write/rewrite the studies overview
@@ -136,85 +121,51 @@ def update_study(workbook, summary):
             return
     sheet.append(values)
 
-def format_sheets(workbook):
-    """headers, wrapping, links, widths, and red"""
-    for sheet in workbook.worksheets:
+def remove_study(workbook, gse):
+    """Delete a study's runs from Runs overview and Raw. Its Studies overview row stays,
+    so update_study rewrites it in place and keeps its Added on date. Returns runs removed"""
+    removed= 0
 
+    for name in (RUNS, RAW):
+        sheet= workbook[name]
+        columns= header(sheet)
+
+        if "GSE" not in columns:
+            continue
+        
+        gse_column= columns.index("GSE") +1
+
+        for number in range(sheet.max_row, 1, -1):
+            if sheet.cell(number, gse_column).value== gse:
+                sheet.delete_rows(number)
+                
+                if name== RUNS:
+                    removed +=1
+    return removed
+
+def format_sheets(workbook):
+    """Headers, wrapping, widths, links and red review cells"""
+    for sheet in workbook.worksheets:
         for cell in sheet[1]:
             cell.fill= HEADER_FILL
             cell.font= HEADER_FONT
             cell.alignment= Alignment(vertical= "center")
-        
+
         sheet.freeze_panes= "A2"
         fit_columns(sheet)
 
     for name, columns in WRAPPED.items():
         sheet= workbook[name]
-        header= [cell.value for cell in sheet[1]]
-        wrapped= {header.index(column) for column in columns}
+        wrapped= {header(sheet).index(column) for column in columns}
 
         for row in sheet.iter_rows(min_row= 2):
             for number, cell in enumerate(row):
                 cell.alignment= Alignment(wrap_text= number in wrapped, vertical= "top")
 
-    add_links(workbook)   
+    add_links(workbook)
+
     for name in (STUDIES, RUNS):
         add_review(workbook[name], REVIEWABLE[name])
-
-def add_review(sheet, columns):
-    """Turn a cell red while its column is listed after NEEDS REVIEW: in the Review cell.
-    Once NEEDS REVIEW: is deleted (or the whole cell), the red goes."""
-    header= [cell.value for cell in sheet[1]]
-    review= f"${get_column_letter(header.index('Review') + 1)}2"
-    after_prefix= len(REVIEW_PREFIX) + 1
-
-    #Clears rules first
-    sheet.conditional_formatting= ConditionalFormattingList()
-
-    for name in columns:
-        letter= get_column_letter(header.index(name) +1)
-        # Looks for ", Time," in ", Treatment, Time," so a name can't match part of another
-        formula= (f'AND(LEFT({review},{len(REVIEW_PREFIX)})="{REVIEW_PREFIX}",'f'ISNUMBER(FIND(", {name},",", "&MID({review},{after_prefix},1000)&",")))')
-        sheet.conditional_formatting.add(f"{letter}2:{letter}1048576",
-                                        FormulaRule(formula= [formula], fill= RED))
-    
-    sheet.auto_filter.ref= sheet.dimensions
-
-def link(cell, url):
-    cell.hyperlink= None #dropps and link current there
-
-    if url:
-        cell.hyperlink= url
-        cell.font= LINK_FONT
-
-def add_links(workbook):
-    
-    for srr, gse in workbook[RUNS].iter_rows(min_row= 2, max_col= 2):
-        link(srr, SRA_LINK.format(srr.value) if srr.value else None) # added to stop links in empty cells
-        link(gse, GEO_LINK.format(gse.value) if gse.value else None)
-
-    studies_sheet= workbook[STUDIES]
-    pmid_column= STUDY_COLUMNS.index("PMID")
-
-    for row in studies_sheet.iter_rows(min_row= 2, max_col= pmid_column +1):
-        gse, pmid= row[0], row[pmid_column]
-        link(gse, GEO_LINK.format(gse.value) if gse.value else None)
-        
-        #links the first if a study lists more than one
-        first_pmid= str(pmid.value).split(";")[0] if pmid.value else ""
-        link(pmid, PUBMED_LINK.format(first_pmid) if first_pmid else None)
-
-def fit_columns(sheet, most= 60, check_rows= 500):
-    widths= {}
-
-    #mid() stops openpyxl from creating empty rows past end
-    for row in sheet.iter_rows(max_row= min(check_rows, sheet.max_row), values_only= True):
-        for number, value in enumerate(row, start= 1):
-            if value is not None:
-                widths[number]= max(widths.get(number, 0), len(str(value)))
-    
-    for number, width in widths.items():
-        sheet.column_dimensions[get_column_letter(number)].width= min(width+2, most)
 
 def save(workbook, path, backup= True):
     """Back up the old file, then save. Writes a temporary file first, so a failed save
@@ -235,33 +186,94 @@ def save(workbook, path, backup= True):
     except PermissionError:
         temp.unlink(missing_ok= True)
         raise
-    
-def remove_study(workbook, gse):
-    """Delete a study's runs from Runs overview and Raw. Its Studies overview row stays,
-    so update_study rewrites it in place and keeps its Added on date."""
-    removed= 0
+  
+# ---------- Helper Functions ----------
 
-    for name in (RUNS, RAW):
-        sheet= workbook[name]
-        header= [cell.value for cell in sheet[1]]
+def add_raw_rows(sheet, gse, raw_rows):
+    """Append runs to Raw. Adds a new column if a run has one not seen"""
+    columns= [name for name in header(sheet) if name]
+    existing= set()
 
-        if "GSE" not in header:
+    if "SRR" in columns:
+        srr= columns.index("SRR")
+        existing= {row[srr] for row in sheet.iter_rows(min_row= 2, values_only= True)}
+
+    for run in raw_rows:
+        if run["SRR"] in existing:
             continue
+
+        run= {"GSE": gse, **run}
+
+        for column in run:
+            if column not in columns:
+                columns.append(column)
+                sheet.cell(1, len(columns), column)
+
+        sheet.append([run.get(column, "") for column in columns])
+        existing.add(run["SRR"])
+
+def review_text(review):
+    """['Treatment', 'Time'] -> 'NEEDS REVIEW: Treatment, Time', [] -> ''"""
+    return REVIEW_PREFIX + ", ".join(review) if review else ""
+
+def fit_columns(sheet, most= 60, check_rows= 500):
+    """Widen each column to its longest value, up to most characters"""
+    widths= {}
+
+    #mid() stops openpyxl from creating empty rows past end
+    for row in sheet.iter_rows(max_row= min(check_rows, sheet.max_row), values_only= True):
+        for number, value in enumerate(row, start= 1):
+            if value is not None:
+                widths[number]= max(widths.get(number, 0), len(str(value)))
+    
+    for number, width in widths.items():
+        sheet.column_dimensions[get_column_letter(number)].width= min(width+2, most)
+
+def add_links(workbook):
+    """Link every SRR, GSE, and PubMed ID to its page"""
+    for srr, gse in workbook[RUNS].iter_rows(min_row= 2, max_col= 2):
+        link(srr, SRA_LINK.format(srr.value) if srr.value else None) # added to stop links in empty cells
+        link(gse, GEO_LINK.format(gse.value) if gse.value else None)
+
+    studies_sheet= workbook[STUDIES]
+    pmid_column= STUDY_COLUMNS.index("PMID")
+
+    for row in studies_sheet.iter_rows(min_row= 2, max_col= pmid_column +1):
+        gse, pmid= row[0], row[pmid_column]
+        link(gse, GEO_LINK.format(gse.value) if gse.value else None)
         
-        gse_column= header.index("GSE") +1
+        #links the first if a study lists more than one
+        first_pmid= str(pmid.value).split(";")[0] if pmid.value else ""
+        link(pmid, PUBMED_LINK.format(first_pmid) if first_pmid else None)
 
-        for number in range(sheet.max_row, 1, -1):
-            if sheet.cell(number, gse_column).value== gse:
-                sheet.delete_rows(number)
-                
-                if name== RUNS:
-                    removed +=1
-    return removed
+def link(cell, url):
+    """Pint a cell at url or take its link away if url is None"""
+    cell.hyperlink= None #dropps and link current there
 
-def count_needing_review(workbook):
-    """Rows on Runs overview still marked NEEDS REVIEW. A checked row has it deleted"""
-    sheet= workbook[RUNS]
-    review= [cell.value for cell in sheet[1]].index("Review")
+    if url:
+        cell.hyperlink= url
+        cell.font= LINK_FONT
 
-    return sum(1 for row in sheet.iter_rows(min_row= 2, values_only= True)
-               if str(row[review] or "").upper().startswith(REVIEW_PREFIX))
+def add_review(sheet, columns):
+    """Turn a cell red while its column is listed after NEEDS REVIEW: in the Review cell.
+    Once NEEDS REVIEW: is deleted (or the whole cell), the red goes"""
+    names= header(sheet)
+    review= f"${get_column_letter(names.index('Review') + 1)}2"
+    after_prefix= len(REVIEW_PREFIX) + 1
+
+    # Clears old rules first
+    sheet.conditional_formatting= ConditionalFormattingList()
+
+    for name in columns:
+        letter= get_column_letter(names.index(name) + 1)
+        # Looks for ", Time," in ", Treatment, Time," so a name can't match part of another
+        formula= (f'AND(LEFT({review},{len(REVIEW_PREFIX)})="{REVIEW_PREFIX}",'
+                  f'ISNUMBER(FIND(", {name},",", "&MID({review},{after_prefix},1000)&",")))')
+        sheet.conditional_formatting.add(f"{letter}2:{letter}1048576",
+                                         FormulaRule(formula= [formula], fill= RED))
+
+    sheet.auto_filter.ref= sheet.dimensions
+
+def header(sheet):
+    """The values in a sheet's first row"""
+    return [cell.value for cell in sheet[1]]
