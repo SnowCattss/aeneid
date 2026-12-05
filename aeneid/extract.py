@@ -1,16 +1,22 @@
-"""
+"""Turn each run into a Runs overview row and each study into a Studies overview row
 Rules:
-- A value copied straight from a labelled GEO field is trusted.
-- A value the tool had to work out (a time read out of free text, "untreated" turned into None, a vague field like source_name) is still written, but its column name goes in Review, which turns the cell red in the workbook.
-- empty_value ("None") is only written when the data shows nothing is there. If the tool can't tell, the cell is left blank and marked for review.
+- A value copied straight from a labelled GEO field is trusted
+- A value the tool had to work out (a time read out of free text, "untreated" turned into None,
+  a vague field like source_name) is still written, but its column name goes in Review,
+  which turns the cell red in the workbook.
+- empty_value ("None") is only written when the data shows nothing is there. If the tool
+  can't tell, the cell is left blank and marked for review.
 """
 
 import re
+
+# ---------- Constants ----------
 
 #Finds times like "24 h", "24h", "0.5 hr", "30 min", "2 days", "LPS-1h".
 TIME= r"(?<![A-Za-z0-9.])(\d+(?:\.\d+)?)\s*(h|hr|hrs|hour|hours|min|mins|minutes|d|day|days)(?![A-Za-z])"
 TIME_PATTERN= re.compile(TIME, re.IGNORECASE)
 TIME_WITH_JOINER= re.compile(r"[\s,;:_-]*(?:for\s+)?" + TIME, re.IGNORECASE)
+BASELINE_TIMES= ("0h", "0min", "0d")
 
 # The the raw unit -> the short form used in the sheet.
 UNIT_NAMES= {
@@ -18,13 +24,18 @@ UNIT_NAMES= {
     "min": "min", "mins": "min", "minutes": "min",
     "d": "d", "day": "d", "days": "d",
 }
-
+# Genotype words that show up in sample titles, like "THP1_KO_VSV_6h"
 GENOTYPE_WORDS= {"wt", "ko", "kd", "oe", "het", "mut"}
+# Guides and hairpins: sgSpi1, sgNTC, shCtrl, siNT
 GUIDE_PATTERN= re.compile(r"(?:sg|sh|si)[A-Z0-9][A-Za-z0-9]*")
 
 CONDITION_COLUMNS= ["Cell_line", "Treatment", "Time", "Others"]
 
+
+# ---------- Main Functions ----------
+
 def build_overview_rows(gse, runs, settings):
+    """Returns (Runs overview rows for the runs kept, {reason left out: count})"""
     kept= []
     left_out= {}
 
@@ -37,20 +48,16 @@ def build_overview_rows(gse, runs, settings):
         else:
             kept.append(run)
 
-    study_treatments= []
+    # Treatments named in the study's own fields, used to spot one that's only in a title
+    named= (first_value(run, settings["fields"]["Treatment"], settings)[0] for run in kept)
+    study_treatments= distinct(name for name in named if name.lower() not in settings["untreated_values"])
 
-    for run in kept:
-        treatment, _= first_value(run, settings["fields"]["Treatment"], settings)
-
-        if treatment and treatment.lower() not in settings["untreated_values"] and treatment not in study_treatments:
-            study_treatments.append(treatment)
-
-    # varying_fields are compared within each cell line, so a field that only differs because the cell lines differ (GSE207355: AML vs myeloma media) isn't a condition
+    # varying_fields are compared within each cell line, so a field that only differs
+    # because the cell lines differ (GSE207355: AML vs myeloma media) isn't a condition
     by_cell_line= {}
 
     for run in kept:
-        cell_line= pick_cell_line(run, settings)[0]
-        by_cell_line.setdefault(cell_line, []).append(run)
+        by_cell_line.setdefault(pick_cell_line(run, settings)[0], []).append(run)
 
     # {cell line: {column: {text: version number}}}, only for the fields that differ
     varying= {}
@@ -67,8 +74,42 @@ def build_overview_rows(gse, runs, settings):
     rows= [overview_row(gse, run, study_treatments, varying, settings) for run in kept]
     return rows, left_out
 
+def study_summary(gse, runs, rows, left_out):
+    """Studies overview row for one study"""
+    kept_srrs= {row["SRR"] for row in rows}
+    kept_runs= [run for run in runs if run["SRR"] in kept_srrs]
+
+    layouts= sorted({run.get("LibraryLayout", "").title() for run in kept_runs} - {""})
+    conditions= {tuple(row[column] for column in CONDITION_COLUMNS) for row in rows}
+
+    flagged= {name for row in rows for name in row["Review"]}
+    review= []
+
+    if "Cell_line" in flagged:
+        review.append("Cell line(s)")
+    if flagged & {"Treatment", "Time", "Others"}:
+        review.append("Conditions")
+    review.append("What the experiment compares")
+
+    first= runs[0]
+    return {
+        "GSE": gse,
+        "Cell line(s)": ", ".join(distinct(row["Cell_line"] for row in rows)),
+        "Conditions": len(conditions),
+        "Samples (GSM)": len({run.get("GSM") for run in kept_runs}),
+        "Runs (SRR)": len(rows),
+        "Library layout": " / ".join(layouts),
+        "What the experiment compares": suggest_comparison(rows),
+        "Review": review,
+        "Series title": first.get("series_title", ""),
+        "PMID": first.get("series_pubmed_id", ""),
+        "Left out": "; ".join(f"{count} {reason}" for reason, count in sorted(left_out.items())),
+    }
+
+# ---------- Helper Functions ----------
+
 def why_left_out(run, settings):
-    
+    """The reason a run isn't on Runs overview, or None if kept"""
     if run.get("LibraryStrategy") not in settings["assays"]:
         return f"assay {run.get('LibraryStrategy') or 'unknown'}"
 
@@ -105,8 +146,8 @@ def overview_row(gse, run, study_treatments, varying, settings):
     # A treatment at 0h is untreated baseline.
     # Others keeps which treatment it's the baseline for
     # (GSE172299: brequinar and estrogen withdrawal) don't merge into one condition.
-    if treatment and treatment!= empty and time in ("0h", "0min", "0d"):
-        others= "; ".join(part for part in (f"baseline for: {treatment}", others) if part)
+    if treatment and treatment!= empty and time in BASELINE_TIMES:
+        others= join_parts(f"baseline for: {treatment}", others)
         treatment= empty
         check_treatment= True
 
@@ -120,7 +161,7 @@ def overview_row(gse, run, study_treatments, varying, settings):
         genotype= genotype_from_title(run.get("title", ""))
 
         if genotype:
-            others= "; ".join(part for part in (others, f"genotype (from title): {genotype}") if part)
+            others= join_parts(others, f"genotype (from title): {genotype}")
             review.append("Others")
 
     return {
@@ -134,7 +175,19 @@ def overview_row(gse, run, study_treatments, varying, settings):
         "Review": review,
     }
 
+def pick_cell_line(run, settings):
+    """(cell_line, needs review). Vague fields are flagged"""
+    cell_line, source= first_value(run, settings["fields"]["Cell_line"], settings)
+    return tidy_cell_line(cell_line), (not cell_line or source in settings["weak_fields"])
+
+def tidy_cell_line(text):
+    """only drops a trailing 'cell'/'cells' and loose punctuation
+    'MV-4-11- cells' -> 'MV-4-11', 'OPM2 cells' -> 'OPM2'"""
+    text= re.sub(r"\s+cells?$", "", text.strip(), flags= re.IGNORECASE)
+    return text.strip(" -_,;:")
+
 def pick_treatment(run, study_treatments, settings):
+    """(treatment, needs review)"""
     empty= settings["empty_value"]
     treatment, _= first_value(run, settings["fields"]["Treatment"], settings)
     treatment= tidy_units(treatment)
@@ -159,23 +212,19 @@ def pick_treatment(run, study_treatments, settings):
     return empty, True
 
 def treatment_from_title(title, study_treatments):
-    words= {word.lower() for word in re.split(r"[_\-\s]+", title or "")}
+    """One study treatment that's a whole word in the title, or "" if none or more than one.
+    'TS169_06_THP1_DMSO_48h' with ['DMSO', 'CCS1477'] -> 'DMSO'"""
+    words= {word.lower() for word in title_words(title)}
     found= [treatment for treatment in study_treatments if treatment.lower() in words]
 
     return found[0] if len(found)== 1 else ""
 
-def pick_cell_line(run, settings):
-    """(cell_line, needs review). Vague fields are flagged"""
-    cell_line, source= first_value(run, settings["fields"]["Cell_line"], settings)
-    return tidy_cell_line(cell_line), (not cell_line or source in settings["weak_fields"])
-
-def tidy_cell_line(text):
-    """only drops a trailing 'cell'/'cells' and loose punctuation
-    'MV-4-11- cells' -> 'MV-4-11', 'OPM2 cells' -> 'OPM2'"""
-    text= re.sub(r"\s+cells?$", "", text.strip(), flags= re.IGNORECASE)
-    return text.strip(" -_,;:")
+def tidy_units(text):
+    """'DMSO 0.05percent' -> 'DMSO 0.05%'"""
+    return re.sub(r"(\d)\s*percent\b", r"\1%", text, flags= re.IGNORECASE)
 
 def pick_time(run, treatment, settings):
+    """(time, needs review). Looks at the time fields, then treatment, then title"""
     empty= settings["empty_value"]
     time, _= first_value(run, settings["fields"]["Time"], settings)
     
@@ -188,9 +237,8 @@ def pick_time(run, treatment, settings):
     for text in texts:
         times= find_time(text)
         
-        if len(times)> 1:
-            #won't pick if more than one time
-            return "", True
+        if len(times)> 1:  
+            return "", True   #won't pick if more than one time
         if times:
             return times[0], True
 
@@ -199,24 +247,13 @@ def pick_time(run, treatment, settings):
         return empty, False
     return "", True
 
-def genotype_from_title(title):
-    found= []
-
-    for word in re.split(r"[_\-\s]+", title or ""):
-        if word.lower() in GENOTYPE_WORDS or GUIDE_PATTERN.fullmatch(word):
-            found.append(word)
-
-    return ", ".join(found)
-
-def remove_time(text):
-    return TIME_WITH_JOINER.sub("", text).strip(" ,;:_-")
-
 def find_time(text):
-    """Every time in the text, tidied"""
+    """Every time in the text, tidied, repeats kept:'1h pulse, 1h chase' -> ['1h', '1h']"""
     return [f"{plain_number(number)}{UNIT_NAMES[unit.lower()]}"
             for number, unit in TIME_PATTERN.findall(text or "")]
 
 def tidy_time(text):
+    """'24 hours' -> '24h'. '' if the text is more than just a time"""
     match= TIME_PATTERN.fullmatch(text.strip())
 
     if not match:
@@ -224,14 +261,18 @@ def tidy_time(text):
     
     return f"{plain_number(match.group(1))}{UNIT_NAMES[match.group(2).lower()]}"
 
+def remove_time(text):
+    """'20 mM NAG for 24h' -> '20 mM NAG'"""
+    return TIME_WITH_JOINER.sub("", text).strip(" ,;:_-")
+
 def plain_number(text):
     """'0030' -> '30', '0.50' -> '0.5', '24' -> '24'"""
-
     number= float(text)
     return str(int(number)) if number.is_integer() else str(number)
 
 def build_others(run, varying, settings):
-    """other_fields as 'name: value'. varying fields are too long to copy, so they're shown as a version number: 'growth_protocol: version 2 of 2 (see Raw)'"""
+    """other_fields as 'name: value'. varying fields are too long to copy,
+    so shown as a version number: 'growth_protocol: version 2 of 2 (see Raw)'"""
     parts= []
 
     for column in settings["other_fields"]:
@@ -246,75 +287,12 @@ def build_others(run, varying, settings):
         if text:
             parts.append(f"{column}: version {versions[text]} of {len(versions)} (see Raw)")
 
-    return "; ".join(parts)
+    return join_parts(*parts)
 
-def first_value(run, columns, settings):
-    for column in columns:
-        value= clean(get_field(run, column), settings)
-
-        if value:
-            return value, column
-    
-    return "", None
-
-def clean(value, settings):
-    value= (value or "").strip()
-    
-    if value.lower() in settings["ignore_values"]:
-        return ""
-    
-    return value
-
-def get_field(run, column):
-    if column in run:
-        return run[column]
-    
-    wanted= column.lower()
-    for name, value in run.items():
-        if name.lower()== wanted:
-            return value
-    
-    return ""
-
-def distinct(values):
-    seen= []
-    
-    for value in values:
-        if value and value not in seen:
-            seen.append(value)
-    
-    return seen
-
-def study_summary(gse, runs, rows, left_out):
-    kept_srrs= {row["SRR"] for row in rows}
-    kept_runs= [run for run in runs if run["SRR"] in kept_srrs]
-
-    layouts= sorted({run.get("LibraryLayout", "").title() for run in kept_runs} - {""})
-    conditions= {tuple(row[column] for column in CONDITION_COLUMNS) for row in rows}
-
-    flagged= {name for row in rows for name in row["Review"]}
-    review= []
-
-    if "Cell_line" in flagged:
-        review.append("Cell line(s)")
-    if flagged & {"Treatment", "Time", "Others"}:
-        review.append("Conditions")
-    review.append("What the experiment compares")
-
-    first= runs[0]
-    return {
-        "GSE": gse,
-        "Cell line(s)": ", ".join(distinct(row["Cell_line"] for row in rows)),
-        "Conditions": len(conditions),
-        "Samples (GSM)": len({run.get("GSM") for run in kept_runs}),
-        "Runs (SRR)": len(rows),
-        "Library layout": " / ".join(layouts),
-        "What the experiment compares": suggest_comparison(rows),
-        "Review": review,
-        "Series title": first.get("series_title", ""),
-        "PMID": first.get("series_pubmed_id", ""),
-        "Left out": "; ".join(f"{count} {reason}" for reason, count in sorted(left_out.items())),
-    }
+def genotype_from_title(title):
+    """'THP1_KO_VSV_6h' -> 'KO'. Only whole words count"""
+    return ", ".join(word for word in title_words(title)
+                     if word.lower() in GENOTYPE_WORDS or GUIDE_PATTERN.fullmatch(word))
 
 def suggest_comparison(rows):
     """What changes between runs, one cell line at a time, so one line's treatments aren't read as another's"""
@@ -370,6 +348,47 @@ def others_that_differ(rows):
     return [name for name in names
             if name != "baseline for" and len({fields.get(name) for fields in split})> 1]
 
-def tidy_units(text):
-    """'DMSO 0.05percent' -> 'DMSO 0.05%'"""
-    return re.sub(r"(\d)\s*percent\b", r"\1%", text, flags= re.IGNORECASE)
+def first_value(run, columns, settings):
+    """(value, column it came from) for the first of these columns with a value, or ('', None)"""
+    for column in columns:
+        value= clean(get_field(run, column), settings)
+
+        if value:
+            return value, column
+    
+    return "", None
+
+def get_field(run, column):
+    """A run's value for a column, ignoring capitals in the column name"""
+    if column in run:
+        return run[column]
+    
+    wanted= column.lower()
+
+    for name, value in run.items():
+        if name.lower()== wanted:
+            return value
+    
+    return ""
+
+def clean(value, settings):
+    """Value without outer spaces, or '' if it's one of ignore_values"""
+
+    value= (value or "").strip()
+    
+    if value.lower() in settings["ignore_values"]:
+        return ""
+    
+    return value
+
+def distinct(values):
+    """Values in order, without repeats or blanks"""
+    return list(dict.fromkeys(value for value in values if value))
+    
+def title_words(title):
+    """Title split at _ - and apaces 'THP1_KO_VSV_6h' -> ['THP1', 'KO', 'VSV', '6h']"""
+    return [word for word in re.split(r"[_\-\s]+", title or "") if word]
+
+def join_parts(*parts):
+    """Join the parts that aren't empty with '; '"""
+    return "; ".join(part for part in parts if part)
