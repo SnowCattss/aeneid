@@ -26,7 +26,7 @@ fields:
 
 # These columns are used if nothing better is known
 # Maked as NEEDS REVIEW
-weak_fields: [tissue, source_name]
+weak_fields: [cell.type, tissue, source_name]
 
 # Extra columns joined into 'Others' as "name: value; name: value"
 other_fields: [genotype, sgrna, stimulation, transfection]

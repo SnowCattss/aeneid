@@ -7,8 +7,10 @@ from aeneid.extract import (
     plain_number,
     remove_time,
     study_summary,
+    tidy_cell_line,
     tidy_time,
     tidy_units,
+    treatment_from_title,
     why_left_out,
 )
 from aeneid.reader import read_tsv_folder
@@ -108,7 +110,7 @@ def test_vague(settings):
     run= make_run("SRR1", "x", **{"cell.line": "", "source_name": "HeLa cells"})
     row= row_for(settings, run)[0]
 
-    assert row["Cell_line"] == "HeLa cells"
+    assert row["Cell_line"] == "HeLa"
     assert "Cell_line" in row["Review"]
 
 
@@ -230,6 +232,74 @@ def test_labelled_genotype(settings):
 
     assert row["Others"] == "genotype: PPM1A knockout"
     assert "Others" not in row["Review"]
+
+# ---------- treatment only in the title ----------
+
+@pytest.mark.parametrize("title, expected", [
+    ("TS169_06_THP1_DMSO_48h", "DMSO"),
+    ("TS169_05_THP1_CCS1477_6h_100nM", "CCS1477"),
+    ("TS169_07_THP1_6h", ""),                   # no treatment word
+    ("DMSO_vs_CCS1477", ""),                    # two treatments: can't tell which
+])
+
+def test_treatment_from_title(title, expected):
+    assert treatment_from_title(title, ["DMSO", "CCS1477"])== expected
+
+
+def test_treatment_only_in_title(settings):
+    #Should be filled in and flagged
+    labelled= make_run("SRR1", "OPM2_CCS1477_6h", treatment= "CCS1477", time= "6h")
+    title_only= make_run("SRR2", "THP1_CCS1477_6h")
+
+    row= row_for(settings, labelled, title_only)[1]
+
+    assert row["Treatment"]== "CCS1477"
+    assert "Treatment" in row["Review"]
+
+
+# ---------- 0h baseline ----------
+
+def test_treatment_at_0h(settings):
+    # Should be treated as untreated baseline
+    run= make_run("SRR1", "x", treatment= "LPS", time= "0 min")
+    row= row_for(settings, run)[0]
+
+    assert row["Treatment"] == "None"
+    assert row["Time"] == "0min"
+    assert row["Others"] == "baseline for: LPS"
+    assert "Treatment" in row["Review"]
+
+
+def test_two_baselines(settings):
+    # Stay as two conditions not merged
+    brequinar= make_run("SRR1", "a", treatment= "Brequinar", time= "0h")
+    estrogen= make_run("SRR2", "b", treatment= "Estrogen withdrawal", time= "0h")
+
+    rows= row_for(settings, brequinar, estrogen)
+
+    assert rows[0]["Others"] != rows[1]["Others"]
+
+
+# ---------- cell line ----------
+
+@pytest.mark.parametrize("text, expected", [
+    ("MV-4-11- cells", "MV-4-11"),
+    ("OPM2 cells", "OPM2"),
+    ("THP1 human AML cells", "THP1 human AML"),
+    ("ROSA Kit WT mast cell line", "ROSA Kit WT mast cell line"),   # only a trailing "cell(s)"
+    ("THP-1", "THP-1"),
+])
+
+def test_tidy_cell_line(text, expected):
+    assert tidy_cell_line(text) == expected
+
+
+def test_cell_type_is_flagged(settings):
+    run= make_run("SRR1", "x", **{"cell.line": "", "cell.type": "macrophage"})
+    row= row_for(settings, run)[0]
+
+    assert row["Cell_line"]== "macrophage"
+    assert "Cell_line" in row["Review"]
 
 # ---------- a real study ----------
 

@@ -70,7 +70,7 @@ def test_second_build_skips(project, monkeypatch, capsys):
 
 def test_verbose_lists_runs_to_check(project, monkeypatch, capsys):
     run(monkeypatch, *BUILD, "--fetch", "GSE149106", "-v")
-    assert "check SRR11587960 (WT+NAG-1): Treatment, Time" in capsys.readouterr().out
+    assert "check SRR11587960 (WT+NAG-1): Cell_line, Treatment, Time" in capsys.readouterr().out
 
 
 def test_bad_gse(project, monkeypatch):

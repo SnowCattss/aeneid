@@ -37,7 +37,13 @@ def build_overview_rows(gse, runs, settings):
         else:
             kept.append(run)
 
-    study_has_treatment= any(first_value(run, settings["fields"]["Treatment"], settings)[0] for run in kept)
+    study_treatments= []
+
+    for run in kept:
+        treatment, _= first_value(run, settings["fields"]["Treatment"], settings)
+
+        if treatment and treatment.lower() not in settings["untreated_values"] and treatment not in study_treatments:
+            study_treatments.append(treatment)
 
     varying= []
     
@@ -47,7 +53,7 @@ def build_overview_rows(gse, runs, settings):
         if len(values) >1:
             varying.append(column)
 
-    rows= [overview_row(gse, run, study_has_treatment, varying, settings) for run in kept]
+    rows= [overview_row(gse, run, study_treatments, varying, settings) for run in kept]
     return rows, left_out
 
 def why_left_out(run, settings):
@@ -60,33 +66,46 @@ def why_left_out(run, settings):
 
     return None
 
-def overview_row(gse, run, study_has_treatments, varying, settings):
+def overview_row(gse, run, study_treatments, varying, settings):
     """Overview values for one run"""
     empty= settings["empty_value"]
     review= []
-    others= build_others(run, varying, settings)
 
-    cell_line, source= first_value(run, settings["fields"]["Cell_line"], settings)
+    cell_line, check_cell_line= pick_cell_line(run, settings)
 
-    if not cell_line or source in settings["weak_fields"]:
+    if check_cell_line:
         review.append("Cell_line")
 
-    treatment, check_treatment= pick_treatment(run, study_has_treatments, settings)
+    treatment, check_treatment= pick_treatment(run, study_treatments, settings)
     time, check_time= pick_time(run, treatment, settings)
 
     if check_time and treatment== empty:
         check_treatment= True
-    if treatment and treatment != empty and len(find_time(treatment))== 1:
+
+    if treatment and treatment!= empty and len(find_time(treatment))== 1:
         without_time= remove_time(treatment)
+
         if without_time:
             treatment= without_time
             check_treatment= True
+
+    others= build_others(run, varying, settings)
+
+    # A treatment at 0h is untreated baseline.
+    # Others keeps which treatment it's the baseline for
+    # (GSE172299: brequinar and estrogen withdrawal) don't merge into one condition.
+    if treatment and treatment!= empty and time in ("0h", "0min", "0d"):
+        others= "; ".join(part for part in (f"baseline for: {treatment}", others) if part)
+        treatment= empty
+        check_treatment= True
+
     if check_treatment:
         review.append("Treatment")
     if check_time:
         review.append("Time")
+
+    # Some studies only put the genotype in the title (GSE199827: THP1_KO_VSV_6h) it's flagged.
     if not clean(get_field(run, "genotype"), settings):
-        # Some studies only put the genotype in the title (GSE199827: THP1_KO_VSV_6h).
         genotype= genotype_from_title(run.get("title", ""))
 
         if genotype:
@@ -104,7 +123,7 @@ def overview_row(gse, run, study_has_treatments, varying, settings):
         "Review": ("NEEDS REVIEW: " + ", ".join(review)) if review else "",
     }
 
-def pick_treatment(run, study_has_treatments, settings):
+def pick_treatment(run, study_treatments, settings):
     empty= settings["empty_value"]
     treatment, _= first_value(run, settings["fields"]["Treatment"], settings)
     treatment= tidy_units(treatment)
@@ -115,13 +134,35 @@ def pick_treatment(run, study_has_treatments, settings):
             return empty, True
         return treatment, False
 
-    if study_has_treatments:
+    if study_treatments:
+        # Some runs only name their treatment in the title, using a word other runs have in their treatment field (GSE207355: TS169_05_THP1_CCS1477_6h_100nM)
+        from_title= treatment_from_title(run.get("title", ""), study_treatments)
+
+        if from_title:
+            return from_title, True
         return empty, False
 
     if run.get("treatment_protocol"):
         return "", True
-    
+
     return empty, True
+
+def treatment_from_title(title, study_treatments):
+    words= {word.lower() for word in re.split(r"[_\-\s]+", title or "")}
+    found= [treatment for treatment in study_treatments if treatment.lower() in words]
+
+    return found[0] if len(found)== 1 else ""
+
+def pick_cell_line(run, settings):
+    """(cell_line, needs review). Vague fields are flagged"""
+    cell_line, source= first_value(run, settings["fields"]["Cell_line"], settings)
+    return tidy_cell_line(cell_line), (not cell_line or source in settings["weak_fields"])
+
+def tidy_cell_line(text):
+    """only drops a trailing 'cell'/'cells' and loose punctuation
+    'MV-4-11- cells' -> 'MV-4-11', 'OPM2 cells' -> 'OPM2'"""
+    text= re.sub(r"\s+cells?$", "", text.strip(), flags= re.IGNORECASE)
+    return text.strip(" -_,;:")
 
 def pick_time(run, treatment, settings):
     empty= settings["empty_value"]

@@ -17,7 +17,7 @@ DEFAULTS= {
         "Treatment": ["treatment", "treatment.condition", "agent"],
         "Time": ["time", "timepoint", "time.point"],
     },
-    "weak_fields": ["tissue", "source_name"],
+    "weak_fields": ["cell.type", "tissue", "source_name"],
     "other_fields": ["genotype", "sgrna", "stimulation", "transfection"],
     "varying_fields": ["growth_protocol"],
     "ignore_values": ["n/a", "na", "--", "-", "hg19", "hg38"],
