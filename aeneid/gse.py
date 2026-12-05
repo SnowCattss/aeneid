@@ -1,4 +1,4 @@
-"""GSE numbers, list file and .tsv file name. """
+"""GSE numbers, list file and .tsv file name. Shared by fetch and build"""
 
 import datetime
 import logging
@@ -7,22 +7,14 @@ from pathlib import Path
 
 log= logging.getLogger(__name__)
 
+# ---------- Constants ----------
 GEO_LINK= "https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc={}"
 TSV_SUFFIX= "_complete_metadata.tsv"
 MESSAGE_FILE= "message.txt"
 
-def clean_gse(text):
-    """ 'gse123 ' -> 'GSE123', 123 -> 'GSE123', anything else -> ''"""
-    
-    text= str(text).strip().upper()
-
-    if text.isdigit():
-        text= "GSE" + text
-    
-    return text if re.fullmatch(r"GSE\d+", text) else ""
-
+# ---------- Main functions ----------
 def gse_list(numbers= (), gse_file= None):
-    """GSe numbers from cli and/or list file, without repeats
+    """GSe numbers from the command line and/or list file, without repeats
     File can have new lines, spaces, commas, or semicolons"""
 
     found= []
@@ -52,11 +44,21 @@ def gse_list(numbers= (), gse_file= None):
     #dict keep key order and cant repeat
     return list(dict.fromkeys(found))
 
-def tsv_path(folder, gse):
-    return Path(folder) / f"{gse}{TSV_SUFFIX}"
+# ---------- Helper functions ----------
+
+def clean_gse(text):
+    """ 'gse123 ' -> 'GSE123', 123 -> 'GSE123', anything else -> ''"""
+    
+    text= str(text).strip().upper()
+
+    if text.isdigit():
+        text= "GSE" + text
+    
+    return text if re.fullmatch(r"GSE\d+", text) else ""
 
 def write_messages(folder, heading, lines):
-    """Add notes that aren't failures to a message file in folder. Appends"""
+    """Add notes that aren't failures to a message file in folder, under a dated headding. 
+    Appends to the end. Returns the path, or none if there is nothing to write"""
     if not lines:
         return None
 
@@ -68,3 +70,7 @@ def write_messages(folder, heading, lines):
         handle.write("\n".join(lines) + "\n")
 
     return path
+
+def tsv_path(folder, gse):
+    """Where fetch saves a study and where build looks for it"""
+    return Path(folder) / f"{gse}{TSV_SUFFIX}"

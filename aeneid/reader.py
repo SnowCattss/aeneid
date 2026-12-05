@@ -4,11 +4,15 @@ import csv
 import re
 from pathlib import Path
 
+# ---------- Constants ----------
 GSE_IN_NAME= re.compile(r"GSE\d+", re.IGNORECASE)
 
+# ---------- Main Functions ----------
 def read_tsv_folder(folder, skip_gses= (), only_gses= None):
-    """ Return ({GSE: [run rows]}, [problem messages])
-    Each row is a dict of column name -> text. Studies in skip_gses (in workbook already) are't read"""
+    """ Returns ({GSE: [run rows]}, [problem messages])
+    Each row is a dict of column name -> text. 
+    Studies in skip_gses (in workbook already) are't read
+    If only_gses is given, only those are read"""
 
     folder= Path(folder)
     
@@ -53,8 +57,11 @@ def read_tsv_folder(folder, skip_gses= (), only_gses= None):
     return studies, problems
     
 
+# ---------- Helper Functions ----------
 def read_one_file(path):
-    """Read one tsf into a list of dict.s rows without SRR are dropped"""
+    """Read one .tsv into a list of dicts, values without outer spaces
+    Rows without SRR are dropped"""
+    # utf-8-sig also reads files Excel saved with a hidden marker at the start
     
     with open(path, encoding= "utf-8-sig", newline= "") as handle:
         rows= list(csv.DictReader(handle, delimiter= "\t"))

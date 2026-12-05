@@ -6,6 +6,7 @@ from pathlib import Path
 
 import yaml
 
+# ---------- Constants ----------
 log= logging.getLogger(__name__)
 
 DEFAULTS= {
@@ -26,7 +27,7 @@ DEFAULTS= {
     "untreated_values": ["nt", "untreated", "control", "none", "no treatment", "mock", "uninfected"],
     "offer_to_open_links": True,
 }
-
+# ---------- Main Functions ----------
 def load_settings(path):
     """Read the YAML file and return a dict with each setting""" 
 
