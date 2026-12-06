@@ -1,0 +1,192 @@
+{
+ "Cellosaurus": {
+  "cell-line-list": [
+   {
+    "accession-list": [
+     {
+      "type": "primary",
+      "value": "CVCL_0006"
+     }
+    ],
+    "name-list": [
+     {
+      "type": "identifier",
+      "value": "THP-1"
+     },
+     {
+      "type": "synonym",
+      "value": "THP1"
+     },
+     {
+      "type": "synonym",
+      "value": "THP 1"
+     },
+     {
+      "type": "synonym",
+      "value": "THPI"
+     },
+     {
+      "type": "synonym",
+      "value": "THP-1(ATCC)"
+     },
+     {
+      "type": "synonym",
+      "value": "THP-1-O"
+     },
+     {
+      "type": "synonym",
+      "value": "O-THP-1"
+     },
+     {
+      "type": "synonym",
+      "value": "Tohoku Hospital Pediatrics-1"
+     }
+    ],
+    "species-list": [
+     {
+      "accession": "9606",
+      "category": "Taxonomy",
+      "database": "NCBI_TaxID",
+      "iri": "http://purl.obolibrary.org/obo/NCBITaxon_9606",
+      "label": "Homo sapiens (Human)",
+      "url": "https://www.ncbi.nlm.nih.gov/Taxonomy/Browser/wwwtax.cgi?mode=Info&id=9606&lvl=3"
+     }
+    ],
+    "comment-list": [
+     {
+      "category": "Characteristics",
+      "value": "Can differentiate from monocytes into macrophage-like cells upon stimulation with PMA"
+     },
+     {
+      "category": "Population",
+      "value": "Japanese"
+     }
+    ],
+    "child-list": [
+     {
+      "accession": {
+       "type": "primary",
+       "value": "CVCL_5115"
+      },
+      "name": {
+       "type": "identifier",
+       "value": "A-THP-1"
+      }
+     },
+     {
+      "accession": {
+       "type": "primary",
+       "value": "CVCL_B9W7"
+      },
+      "name": {
+       "type": "identifier",
+       "value": "Abcam THP-1 AATF KO"
+      }
+     },
+     {
+      "accession": {
+       "type": "primary",
+       "value": "CVCL_B9W8"
+      },
+      "name": {
+       "type": "identifier",
+       "value": "Abcam THP-1 ABCB1 KO"
+      }
+     }
+    ]
+   },
+   {
+    "accession-list": [
+     {
+      "type": "primary",
+      "value": "CVCL_5115"
+     }
+    ],
+    "name-list": [
+     {
+      "type": "identifier",
+      "value": "A-THP-1"
+     },
+     {
+      "type": "synonym",
+      "value": "Activated-THP-1"
+     }
+    ],
+    "species-list": [
+     {
+      "accession": "9606",
+      "category": "Taxonomy",
+      "database": "NCBI_TaxID",
+      "iri": "http://purl.obolibrary.org/obo/NCBITaxon_9606",
+      "label": "Homo sapiens (Human)",
+      "url": "https://www.ncbi.nlm.nih.gov/Taxonomy/Browser/wwwtax.cgi?mode=Info&id=9606&lvl=3"
+     }
+    ],
+    "comment-list": [
+     {
+      "category": "Characteristics",
+      "source-list": [
+       {
+        "reference": {
+         "resource-internal-ref": "PubMed=10223614"
+        }
+       }
+      ],
+      "value": "Enriched with adherent cells. Maintains an activated state without exogenous stimulation (PubMed=10223614)"
+     },
+     {
+      "category": "Population",
+      "value": "Japanese"
+     }
+    ],
+    "child-list": []
+   },
+   {
+    "accession-list": [
+     {
+      "type": "primary",
+      "value": "CVCL_0R25"
+     }
+    ],
+    "name-list": [
+     {
+      "type": "identifier",
+      "value": "THP-1(NCI)"
+     },
+     {
+      "type": "synonym",
+      "value": "THP-1NCI"
+     }
+    ],
+    "species-list": [
+     {
+      "accession": "9606",
+      "category": "Taxonomy",
+      "database": "NCBI_TaxID",
+      "iri": "http://purl.obolibrary.org/obo/NCBITaxon_9606",
+      "label": "Homo sapiens (Human)",
+      "url": "https://www.ncbi.nlm.nih.gov/Taxonomy/Browser/wwwtax.cgi?mode=Info&id=9606&lvl=3"
+     }
+    ],
+    "comment-list": [
+     {
+      "category": "Population",
+      "value": "Japanese"
+     }
+    ],
+    "child-list": [
+     {
+      "accession": {
+       "type": "primary",
+       "value": "CVCL_0R26"
+      },
+      "name": {
+       "type": "identifier",
+       "value": "THP-1(NCI)/DC-SIGN"
+      }
+     }
+    ]
+   }
+  ]
+ }
+}

@@ -28,6 +28,7 @@ DEFAULTS= {
     "offer_to_open_links": True,
     "ncbi_api_key": "",
     "ncbi_email": "",
+    "cell_line_synonyms": {},
 }
 # ---------- Main Functions ----------
 def load_settings(path):

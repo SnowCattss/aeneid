@@ -50,3 +50,7 @@ offer_to_open_links: true
 
 ncbi_api_key: "" #Only add in a copied settings file (not settings.example.yaml)
 ncbi_email: ""   #Only add in a copied settings file (not settings.example.yaml)
+
+# Extra names for a cell line that Cellosaurus doesn't list, used by aeneid search.
+# Example: cell_line_synonyms: {THP-1: [THP1 monocytes, THP-1 macrophages]}
+cell_line_synonyms: {}
