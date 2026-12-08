@@ -118,16 +118,12 @@ def why_left_out(run, settings):
     """The reason a run isn't on Runs overview, or None if it's kept"""
     strategy= run.get("LibraryStrategy") or ""
 
-    # An empty list in settings keeps every assay / organism
-    if settings["assays"] and strategy not in settings["assays"]:
+    # An empty list keeps every assay / organism
+    if settings["assays"] and strategy not in settings["assays"] and not assay_from_text(run, settings):
         return f"assay {strategy or 'unknown'}"
 
     if settings["organisms"] and run.get("organism") not in settings["organisms"]:
         return f"organism {run.get('organism') or 'unknown'}"
-    
-    # An empty list keeps every assay / organism
-    if settings["assays"] and strategy not in settings["assays"] and not assay_from_text(run, settings):
-        return f"assay {strategy or 'unknown'}"
 
     return None
 

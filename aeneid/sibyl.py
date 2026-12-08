@@ -10,15 +10,17 @@ Only GEO's short summaries are downloaded (title, summary, sample titles), 500 a
 and saved, so a search can be run again without downloading again
 """
 
+import csv
 import datetime
 import hashlib
 import json
 import logging
 import re
 from dataclasses import dataclass, field
+from functools import lru_cache
 from pathlib import Path
 
-from .names import get_names
+from .names import MISSPELLING, get_names, normalize
 from .net import EUTILS_URL, download_text
 
 log= logging.getLogger(__name__)
@@ -35,6 +37,12 @@ BATCH= 500
 SERIES_ONLY= "gse[ETYP]"
 
 FILTERS_ONLY= "filters"
+
+# How sure a study is: sure ones can be pulled straight away, check ones need verfied
+SURE, CHECK= "sure", "check"
+
+# What can sit between the parts of a name: 'THP-1', 'THP 1', 'THP_1', 'THP.1', 'THP1'
+SEPARATOR= r"[\s_.\-/]*"
 
 # -------- Classes --------
 
@@ -64,6 +72,9 @@ class Candidate:
     organism: str= ""
     date: str= ""
     nets: list= field(default_factory= list)
+    confidence: str= ""
+    reasons: list= field(default_factory= list)
+    matched: dict= field(default_factory= dict)
 
 # ---------- Main Functions ----------
 
@@ -132,6 +143,68 @@ def net_query(criterion, filters):
     parts.append(SERIES_ONLY)
     parts.extend(filter_query(each) for each in filters)
     return " AND ".join(parts)
+
+def sort_candidates(candidates, criteria):
+    """The studies that every net found, sure ones first, each sorted by GSE number.
+    A study is check, with the reason, when for one of the categories:
+        - no name is in its title, summary or sample titles (GEO found it in text not downloaded)
+        - the only names found are misspellings
+    A study some net didn't find is left out: GEO looked for every name and it wasn't there"""
+    nets= [criterion for criterion in criteria if criterion.net]
+    sure, check= [], []
+
+    for candidate in candidates.values():
+        if any(criterion.category not in candidate.nets for criterion in nets):
+            continue
+
+        text= " ".join([candidate.title, candidate.summary] + candidate.sample_titles)
+
+        for criterion in nets:
+            found= names_in(text, criterion.names)
+            candidate.matched[criterion.category]= found
+
+            if not found:
+                candidate.reasons.append(f"{criterion.category}: GEO found a name in text outside the summary")
+            elif all(criterion.names[name]== MISSPELLING for name in found):
+                candidate.reasons.append(f"{criterion.category}: only a misspelling ({', '.join(found)})")
+
+        candidate.confidence= CHECK if candidate.reasons else SURE
+        (check if candidate.reasons else sure).append(candidate)
+
+    return sorted(sure, key= gse_number) + sorted(check, key= gse_number)
+
+def write_results(results, out_dir, name, pulled= ()):
+    """search_<name>.tsv with every study, and search_<name>_sure.txt and _check.txt with the GSEs
+    not pulled yet, one per line, for aeneid fetch --gse-file. Returns the three paths"""
+    out_dir= Path(out_dir)
+    out_dir.mkdir(parents= True, exist_ok= True)
+    table= out_dir / f"search_{name}.tsv"
+    categories= list(dict.fromkeys(category for result in results for category in result.matched))
+
+    with table.open("w", newline= "", encoding= "utf-8") as file:
+        writer= csv.writer(file, delimiter= "\t")
+        writer.writerow(["GSE", "Confidence", "Reasons", "Pulled", "Title", "Organism", "Samples", "Published"]
+                        + [f"Found ({category})" for category in categories])
+
+        for result in results:
+            writer.writerow([result.gse, result.confidence, "; ".join(result.reasons),
+                             "yes" if result.gse in pulled else "", result.title, result.organism,
+                             result.samples, result.date]
+                            + [", ".join(result.matched.get(category, [])) for category in categories])
+
+    lists= []
+
+    for confidence in (SURE, CHECK):
+        path= out_dir / f"search_{name}_{confidence}.txt"
+        gses= [result.gse for result in results if result.confidence== confidence and result.gse not in pulled]
+        path.write_text("".join(f"{gse}\n" for gse in gses), encoding= "utf-8")
+        lists.append(path)
+
+    return [table] + lists
+
+def search_name(criteria):
+    """A short name for a search, from its values: 'thp1_atacseq_homosapiens'"""
+    return "_".join(normalize(value) for criterion in criteria for value in criterion.values)[:60] or "all"
 
 
 # ---------- Helper Functions ----------
@@ -206,3 +279,22 @@ def cache_name(query):
     start= re.sub(r"[^A-Za-z0-9]+", "_", query).strip("_")[:30]
     code= hashlib.sha1(query.encode("utf-8")).hexdigest()[:10]
     return f"{start}_{code}"
+
+def names_in(text, names):
+    """The names found in the text, in the order they're listed"""
+    return [name for name in names if name_pattern(name) and name_pattern(name).search(text)]
+
+@lru_cache(maxsize= None)
+def name_pattern(name):
+    """A pattern that finds a name however it's spaced or punctuated"""
+    chunks= re.findall(r"[a-z]+|\d+", name.lower())
+
+    if not chunks:
+        return None
+
+    end= r"(?!\d)" if chunks[-1].isdigit() else ""
+    return re.compile(r"(?<![a-z0-9])" + SEPARATOR.join(re.escape(chunk) for chunk in chunks) + end, re.IGNORECASE)
+
+def gse_number(candidate):
+    """GSE123 -> 123, so GSE99 sorts before GSE100"""
+    return int(re.sub(r"\D", "", candidate.gse) or 0)

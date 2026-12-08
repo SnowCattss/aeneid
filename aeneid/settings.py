@@ -58,7 +58,7 @@ def load_settings(path):
     path= Path(path)
 
     if not path.exists():
-        log.warning(f"No {path.name} found, using default settings (every assay and organism). "
+        log.warning(f"No {path.name} found, using the default settings (every assay and organism). "
         f"Copy settings.example.yaml to {path.name} to use your settings")
         return settings
 

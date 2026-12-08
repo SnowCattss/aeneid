@@ -69,7 +69,7 @@ def build_workbook(tsv_dir, workbook_path, settings, wanted= (), redo=()):
     studies, notes= reader.read_tsv_folder(tsv_dir, skip_gses= done, only_gses= only)
 
     for number, (gse, runs) in enumerate(sorted(studies.items()), start= 1):
-        count= f" [{number}/len(studies)] {gse}"
+        count= f"[{number}/{len(studies)}] {gse}"
         rows, left_out= extract.build_overview_rows(gse, runs, settings)
         summary= extract.study_summary(gse, runs, rows, left_out)
 

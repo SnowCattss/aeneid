@@ -1,17 +1,27 @@
-"""The 'aeneid' command: options & what is printed. The actual work is in other modules"""
+"""The 'aeneid' command: options & what is printed. The work is in other modules"""
 
 import argparse
 import logging
+import math
 import sys
 import webbrowser
 from pathlib import Path
 
-from . import __version__, anchises
+from . import __version__, anchises, sibyl
 from .aeneas import pull_studies
 from .build import build_workbook
 from .gse import GEO_LINK, gse_list
+from .names import CellosaurusUnavailable
 from .net import CertificateError, configure
+from .reader import GSE_IN_NAME
 from .settings import load_settings
+
+# ---------- Constants ----------
+
+# Where search saves GEO's answers and Cellosaurus names, so a search can run again without downloading
+SEARCH_CACHE= "search_cache"
+# Where search writes its table and lists, unless --out says otherwise
+SEARCH_RESULTS= "search_results"
 
 # ---------- Main Functions ----------
 
@@ -29,11 +39,13 @@ def main():
             run_fetch(args, settings)
         elif args.command== "build":
             run_build(args, settings)
+        elif args.command== "search":
+            run_search(args, settings)
 
-    except (ValueError, FileNotFoundError, CertificateError) as error:
+    except (ValueError, FileNotFoundError, CertificateError, RuntimeError) as error:
         sys.exit(str(error))
     except KeyboardInterrupt:
-        # User Ctrl+C
+        # Ctrl+C
         sys.exit("\nAborted.")
 
 def make_parser():
@@ -66,6 +78,19 @@ def make_parser():
     build.add_argument("--workbook", metavar= "FILE", help= "workbook to write (default: workbook in settings)")
     build.add_argument("-v", "--verbose", action= "store_true", help= "list every run marked NEEDS REVIEW and every run left out")
     build.add_argument("--no-links", action= "store_true", help= "don't offer to open the GEO pages after fetching")
+
+    search= commands.add_parser("search", parents= [common], add_help= False,
+                                help= "find GEO studies matching search: in settings, sorted into sure and check")
+    search.add_argument("--find", nargs= "+", action= "append", default= [], metavar= ("CATEGORY", "VALUE"),
+                        help= "search this category for these values instead of what settings says; repeat for more "
+                              "categories (--find cell_line THP-1 U937 --find keyword LPS). "
+                              "A category with no values isn't searched at all (--find assay: any assay)")
+    search.add_argument("--out", metavar= "FOLDER", default= SEARCH_RESULTS,
+                        help= f"folder for the results table and GSE lists (default: {SEARCH_RESULTS})")
+    search.add_argument("--refresh", action= "store_true",
+                        help= "download GEO's answer again instead of using the saved one")
+    search.add_argument("--offline", action= "store_true",
+                        help= "don't ask Cellosaurus; use its saved answer, synonyms and spelling variants")
 
     return parser
 
@@ -102,7 +127,98 @@ def run_build(args, settings):
     if settings["offer_to_open_links"] and not args.no_links:
         offer_to_open(list(result.added))
 
+def run_search(args, settings):
+    """Search GEO, sort what it finds into sure and check, write the table and the two lists"""
+    plan= search_plan(settings["search"], args.find)
+    criteria= criteria_or_ask(plan, settings, args.offline)
+
+    if not criteria:
+        sys.exit("Nothing to search for. Fill in search: in settings, or use --find. See: aeneid search --help")
+
+    print("Searching GEO for:")
+
+    for criterion in criteria:
+        kind= "net" if criterion.net else f"filter on [{criterion.ncbi_field}]"
+        print(f"  {criterion.category}: {' or '.join(criterion.values)} ({len(criterion.names)} names, {kind})")
+
+    candidates= candidates_or_ask(criteria, settings, args.refresh)
+    results= sibyl.sort_candidates(candidates, criteria)
+    pulled= already_pulled(settings["tsv_dir"])
+    table, sure_list, check_list= sibyl.write_results(results, args.out, sibyl.search_name(criteria), pulled)
+
+    sure= [result for result in results if result.confidence== sibyl.SURE and result.gse not in pulled]
+    check= [result for result in results if result.confidence== sibyl.CHECK and result.gse not in pulled]
+    print(f"\n{len(results)} studies match: {len(sure)} sure and {len(check)} to check are new, "
+          f"{len(results) - len(sure) - len(check)} are already in {settings['tsv_dir']}")
+    print(f"Table (with why each check study needs a look): {table}")
+
+    if sure:
+        print(f"\nTo add the sure ones:  aeneid build --gse-file {sure_list}")
+    if check:
+        print(f"Once checked:          aeneid build --gse-file {check_list}")
+
+
 # ---------- Helper Functions ----------
+
+def search_plan(search, finds):
+    """settings' search: with --find applied. Each --find is [category, values...]; it replaces that
+    category, and with no values takes it out of the search (not even its default_from)"""
+    plan= dict(search)
+
+    for category, *values in finds:
+        if values:
+            plan[category]= values
+        else:
+            plan.pop(category, None)
+
+    return plan
+
+def criteria_or_ask(plan, settings, offline):
+    """The search's criteria. If Cellosaurus can't be reached, ask whether to go on without it"""
+    try:
+        return sibyl.make_criteria(plan, settings, SEARCH_CACHE, offline)
+    except CellosaurusUnavailable as error:
+        fallback= "its answer saved earlier" if error.cached else "only synonyms from settings and spelling variants"
+        print(error)
+
+        if not ask(f"Go on with {fallback}?"):
+            sys.exit("Stopped. Try again later, or use --offline")
+
+        return sibyl.make_criteria(plan, settings, SEARCH_CACHE, offline= True)
+
+def candidates_or_ask(criteria, settings, refresh):
+    """Every study the nets find. If a net is bigger than search_limit, ask before downloading it"""
+    try:
+        return sibyl.find_candidates(criteria, SEARCH_CACHE, settings["search_limit"], refresh)
+    except sibyl.TooManyStudies as error:
+        print(error)
+        requests= math.ceil(error.count / sibyl.BATCH)
+
+        if not ask(f"Download all {error.count} summaries anyway ({requests} requests)?"):
+            sys.exit("Stopped. Narrow the search, or raise search_limit in settings")
+
+        return sibyl.find_candidates(criteria, SEARCH_CACHE, None, refresh)
+
+def already_pulled(tsv_dir):
+    """GSE numbers that already have a .tsv in tsv_dir"""
+    folder= Path(tsv_dir)
+
+    if not folder.is_dir():
+        return set()
+
+    pulled= set()
+
+    for path in folder.glob("*.tsv"):
+        match= GSE_IN_NAME.search(path.name)
+
+        if match:
+            pulled.add(match.group(0).upper())
+
+    return pulled
+
+def ask(question):
+    """True if the answer is y"""
+    return input(f"{question} [y/n]: ").strip().lower()== "y"
 
 def setup_logging(verbose= False):
     """Messages from the other modules print as plain lines; -v adds details"""

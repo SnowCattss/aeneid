@@ -79,7 +79,7 @@ def pull_one(gse, out_dir, series= None):
     series can be passed in when it's already been downloaded"""
     series= series or get_series(gse)
     samples= get_samples(gse)
-    log.info(f"    {len(samples)} samlpes in GEO")
+    log.info(f"    {len(samples)} samples in GEO")
 
     runs= get_runs(series, samples)
     log.info(f"    {len(runs)} runs in SRA")
@@ -116,7 +116,7 @@ def pull_one(gse, out_dir, series= None):
     log.info(f"    saved {out_file.name}")
     return len(rows)
 
-# ---------- Main Functions ----------
+# ---------- Helper Functions ----------
 
 def get_series(gse):
     """Series record: title, pubmed ID, links to SRA"""
@@ -259,7 +259,7 @@ def get_runs_for(accession):
             return runs
         
     except (urllib.error.URLError, RuntimeError) as error:
-        log.info(f"     Direct SRA lookup field for {accession} ({error}), trying E-utilities")
+        log.info(f"     Direct SRA lookup failed for {accession} ({error}), trying E-utilities")
 
     found= download_text(EUTILS_URL + "esearch.fcgi",
                           {"db": "sra", "term": accession, "retmax": 10000})
