@@ -10,6 +10,8 @@ Rules:
 
 import re
 
+from .names import normalize, yours
+
 # ---------- Constants ----------
 
 #Finds times like "24 h", "24h", "0.5 hr", "30 min", "2 days", "LPS-1h".
@@ -30,7 +32,11 @@ GENOTYPE_WORDS= {"wt", "ko", "kd", "oe", "het", "mut"}
 GUIDE_PATTERN= re.compile(r"(?:sg|sh|si)[A-Z0-9][A-Za-z0-9]*")
 
 CONDITION_COLUMNS= ["Cell_line", "Treatment", "Time", "Others"]
-
+# Library strategies that don't say what the assay was. A run with one of these is kept
+# if its title, library name or description names an assay in settings
+UNLABELLED= ("OTHER", "")
+# Where an unlabelled run's assay is looked for
+ASSAY_TEXT_FIELDS= ("title", "LibraryName", "description")
 
 # ---------- Main Functions ----------
 
@@ -109,27 +115,28 @@ def study_summary(gse, runs, rows, left_out):
 # ---------- Helper Functions ----------
 
 def why_left_out(run, settings):
-    """The reason a run isn't on Runs overview, or None if kept"""
-    if run.get("LibraryStrategy") not in settings["assays"]:
-        return f"assay {run.get('LibraryStrategy') or 'unknown'}"
+    """The reason a run isn't on Runs overview, or None if it's kept"""
+    strategy= run.get("LibraryStrategy") or ""
 
-    if run.get("organism") not in settings["organisms"]:
+    # An empty list keeps every assay / organism
+    if settings["assays"] and strategy not in settings["assays"] and not assay_from_text(run, settings):
+        return f"assay {strategy or 'unknown'}"
+
+    if settings["organisms"] and run.get("organism") not in settings["organisms"]:
         return f"organism {run.get('organism') or 'unknown'}"
 
     return None
 
 def overview_row(gse, run, study_treatments, varying, settings):
-    """Overview values for one run"""
+    """Runs overview values for one run"""
     empty= settings["empty_value"]
     review= []
 
     cell_line, check_cell_line= pick_cell_line(run, settings)
-
-    if check_cell_line:
-        review.append("Cell_line")
-
     treatment, check_treatment= pick_treatment(run, study_treatments, settings)
     time, check_time= pick_time(run, treatment, settings)
+    others= build_others(run, varying.get(cell_line, {}), settings)
+    check_others= False
 
     if check_time and treatment== empty:
         check_treatment= True
@@ -141,40 +148,63 @@ def overview_row(gse, run, study_treatments, varying, settings):
             treatment= without_time
             check_treatment= True
 
-    others= build_others(run, varying.get(cell_line, {}), settings)
-    
-    # A treatment at 0h is untreated baseline.
-    # Others keeps which treatment it's the baseline for
-    # (GSE172299: brequinar and estrogen withdrawal) don't merge into one condition.
+    # A treatment at 0h hasn't happened yet, so it's the untreated baseline.
+    # Others keeps which treatment it's the baseline for, so two time courses
+    # (GSE172299: brequinar and estrogen withdrawal) don't merge into one condition
     if treatment and treatment!= empty and time in BASELINE_TIMES:
         others= join_parts(f"baseline for: {treatment}", others)
         treatment= empty
         check_treatment= True
 
-    if check_treatment:
-        review.append("Treatment")
-    if check_time:
-        review.append("Time")
-
-    # Some studies only put the genotype in the title (GSE199827: THP1_KO_VSV_6h) it's flagged.
+    # Some studies only put the genotype in the title (GSE199827: THP1_KO_VSV_6h).
+    # It's worked out and flagged
     if not clean(get_field(run, "genotype"), settings):
         genotype= genotype_from_title(run.get("title", ""))
 
         if genotype:
             others= join_parts(others, f"genotype (from title): {genotype}")
-            review.append("Others")
+            check_others= True
+
+    # Kept because the samples text names the assay, not SRA
+    strategy= run.get("LibraryStrategy") or "unknown"
+
+    if settings["assays"] and strategy not in settings["assays"]:
+        others= join_parts(others, f"library strategy: {strategy}, sample text says {assay_from_text(run, settings)}")
+        check_others= True
+
+    for column, check in (("Cell_line", check_cell_line), ("Treatment", check_treatment), ("Time", check_time), ("Others", check_others)):
+        if check:
+            review.append(column)
 
     return {
-        "SRR": run["SRR"],
+                "SRR": run["SRR"],
         "GSE": gse,
         "Title": run.get("title", ""),
         "Cell_line": cell_line,
         "Treatment": treatment,
         "Time": time,
         "Others": others or empty,
-        "Review": review,
+        "Review": review,   # a list of column names; anchises writes it as text
     }
 
+def assay_from_text(run, settings):
+    """For a run SRA labels OTHER (or nothing): the first assay in settings whose name starts
+    a word in its title, library name, or description, or ''. 'ATACMe_THP1_rep1' -> 'ATAC-seq'.
+    A run SRA labels with another assay (RNA-Seq) isn't moved"""
+    if (run.get("LibraryStrategy") or "") not in UNLABELLED:
+        return ""
+
+    words= {normalize(word) for field in ASSAY_TEXT_FIELDS for word in title_words(run.get(field, ""))}
+
+    for assay in settings["assays"]:
+        # One-word names only ('ATAC', 'ATACseq'): a phrase like 'ATAC seq' can't start a single word
+        starts= {normalize(name) for name in [assay] + yours("assay", assay, settings) if " " not in name}
+
+        if any(word.startswith(start) for word in words for start in starts if start):
+            return assay
+
+    return ""
+    
 def pick_cell_line(run, settings):
     """(cell_line, needs review). Vague fields are flagged"""
     cell_line, source= first_value(run, settings["fields"]["Cell_line"], settings)
@@ -392,3 +422,4 @@ def title_words(title):
 def join_parts(*parts):
     """Join the parts that aren't empty with '; '"""
     return "; ".join(part for part in parts if part)
+

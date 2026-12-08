@@ -1,6 +1,7 @@
 import pytest
 
 from aeneid.extract import (
+    assay_from_text,
     build_overview_rows,
     find_time,
     genotype_from_title,
@@ -384,3 +385,24 @@ def test_study_counts_are_numbers(settings, data_dir):
 
     for column in ("Conditions", "Samples (GSM)", "Runs (SRR)"):
         assert isinstance(summary[column], int)
+
+# ---------- leftout counted ----------
+@pytest.mark.parametrize("strategy, title, expected", [
+    ("OTHER", "ATACMe_THP1_0hrPMA_rep1", "ATAC-seq"),   # GSE130096
+    ("", "THP1_Omni-ATAC_rep2", "ATAC-seq"),            # no strategy
+    ("OTHER", "THP1_IgG_rep1", ""),                     # nothing about ATAC
+    ("OTHER", "THP1_scATAC_rep1", ""),                  # single-cell: the word doesn't start with atac
+    ("RNA-Seq", "THP1_ATAC_rep1", ""),                  # SRA says another assay: believed
+])
+def test_assay_from_text(settings, strategy, title, expected):
+    run= make_run("SRR1", title, LibraryStrategy= strategy)
+    assert assay_from_text(run, settings) == expected
+
+
+def test_other_labelled_atac_kept_and_flagged(settings):
+    run= make_run("SRR1", "ATACMe_THP1_0hrPMA_rep1", LibraryStrategy= "OTHER")
+    rows, left_out= build_overview_rows("GSE1", [run], settings)
+
+    assert left_out == {}
+    assert "library strategy: OTHER, sample text says ATAC-seq" in rows[0]["Others"]
+    assert "Others" in rows[0]["Review"]

@@ -13,14 +13,10 @@ import csv
 import io
 import logging
 import re
-import socket
-import ssl
-import time
 import urllib.error
-import urllib.parse
-import urllib.request
 
 from .gse import tsv_path, write_messages
+from .net import EUTILS_URL, download_text
 
 log= logging.getLogger(__name__)
 
@@ -28,17 +24,9 @@ log= logging.getLogger(__name__)
 
 GEO_URL= "https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi"
 RUNINFO_URL= "https://trace.ncbi.nlm.nih.gov/Traces/sra-db-be/runinfo"
-EUTILS_URL= "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/"
 ENA_URL= "https://www.ebi.ac.uk/ena/portal/api/filereport"
 FASTQ_FIELDS= ("fastq_ftp", "fastq_aspera", "fastq_md5")
 ENA_FIELDS= ",".join(("run_accession",) + FASTQ_FIELDS)
-
-# NCBI allows 3 requests per second without an API key
-PAUSE_SECONDS= 0.4
-
-# ---------- Classes ----------
-class CertificateError(Exception):
-    """Python can't check the server's certificate. Every download would fail, so the run stops"""
 
 
 # ---------- Main Functions ----------
@@ -91,7 +79,7 @@ def pull_one(gse, out_dir, series= None):
     series can be passed in when it's already been downloaded"""
     series= series or get_series(gse)
     samples= get_samples(gse)
-    log.info(f"    {len(samples)} samlpes in GEO")
+    log.info(f"    {len(samples)} samples in GEO")
 
     runs= get_runs(series, samples)
     log.info(f"    {len(runs)} runs in SRA")
@@ -128,7 +116,7 @@ def pull_one(gse, out_dir, series= None):
     log.info(f"    saved {out_file.name}")
     return len(rows)
 
-# ---------- Main Functions ----------
+# ---------- Helper Functions ----------
 
 def get_series(gse):
     """Series record: title, pubmed ID, links to SRA"""
@@ -271,7 +259,7 @@ def get_runs_for(accession):
             return runs
         
     except (urllib.error.URLError, RuntimeError) as error:
-        log.info(f"     Direct SRA lookup field for {accession} ({error}), trying E-utilities")
+        log.info(f"     Direct SRA lookup failed for {accession} ({error}), trying E-utilities")
 
     found= download_text(EUTILS_URL + "esearch.fcgi",
                           {"db": "sra", "term": accession, "retmax": 10000})
@@ -314,37 +302,3 @@ def add_ena_links(links, accession):
         return
     for row in csv.DictReader(io.StringIO(text), delimiter= "\t"):
         links[row.get("run_accession") or accession]= row
-
-def download_text(url, params, tries= 3):
-    """Download a page as text. Busy servers, dropped connections and timeouts are retried"""
-    full_url= url + "?" + urllib.parse.urlencode(params)
-    request= urllib.request.Request(full_url, headers= {"User-Agent": "aeneid"})
-    problem= ""
-
-    for attempt in range(1, tries + 1):
-        time.sleep(PAUSE_SECONDS)
-
-        try:
-            # with closes the connection at the end of the block
-            with urllib.request.urlopen(request, timeout= 30) as response:
-                return response.read().decode("utf-8", errors= "replace")
-
-        except urllib.error.HTTPError as error:
-            if error.code != 429 and error.code < 500:
-                raise                       # 404 and the like won't change on a retry
-            problem= f"server busy ({error.code})"
-
-        except urllib.error.URLError as error:
-            if isinstance(error.reason, ssl.SSLError):
-                raise CertificateError("Certificate error. See the README") from error
-            problem= f"connection problem ({error.reason})"
-
-        except socket.timeout:
-            # Server connected but stopped answering
-            problem= "timed out"
-
-        if attempt < tries:
-            log.info(f"    {problem}, retrying...")
-            time.sleep(2 * attempt)
-
-    raise RuntimeError(f"gave up after {tries} tries, {problem}: {full_url}")

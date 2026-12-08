@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.3.0 - Aureus ramus
+
+- New `aeneid search` (sibyl.py): finds GEO studies for any mix of categories in the settings
+  (cell line, assay, keyword, organism, date, or one you add), including studies that spell a
+  name differently: names, synonyms and misspellings from Cellosaurus, synonyms from the
+  settings, and spelling variants (THP-1, THP1, THP 1).
+  - Sorts studies into sure and check (with the reason), and writes a table and two GSE lists
+    for `aeneid build --gse-file`.
+  - `--find` to change a category for one search, `--refresh`, `--offline`, `--out`.
+  - Saves GEO's answers and Cellosaurus' names in `search_cache/`.
+  - Asks before downloading a net bigger than `search_limit`, and when Cellosaurus can't be reached.
+- NCBI API key and email in the settings (`ncbi_api_key`, `ncbi_email`): 10 requests a second instead of 3.
+- Settings
+  - New: `search`, `search_categories`, `synonyms`, `search_limit`. `synonyms` replaces `cell_line_synonyms`.
+  - Nothing lab-specific is built in: empty `assays` / `organisms` keep every assay / organism;
+    the example settings have ATAC-seq and Homo sapiens.
+  - A table in `settings.yaml` (like `fields`) is merged with the defaults instead of replacing them.
+- Build keeps runs SRA labels `OTHER` when their title, library name or description names an assay
+  from the settings (`ATACMe_THP1` → ATAC-seq), and flags them for review.
+- Code reorganised: `build.py` (the build steps), `net.py` (downloads and retries) and `gse.py`
+  (GSE lists and file names); `links.py` moved into `cli.py` and `deps.py` removed.
+  No change to what fetch and build write.
+
 ## 0.2.0 - Facilis descensus
 
 The project is now **aeneid** (was virgil). The commands are the same: `aeneid fetch` and `aeneid build`.

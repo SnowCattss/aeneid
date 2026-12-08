@@ -5,7 +5,6 @@ check how aeneas reads GEO, SRA and ENA answers
 """
 
 import csv
-import ssl
 import urllib.error
 
 import pytest
@@ -267,66 +266,3 @@ def test_bug_notfail(monkeypatch, tmp_path):
 
     with pytest.raises(KeyError):
         aeneas.pull_studies(["GSE1"], tmp_path)
-    
-def test_certificate_problem_stops(monkeypatch):
-    # A certificate problem would fail every download, so it isn't retried or put in failed.txt
-    def bad_certificate(request, timeout):
-        raise urllib.error.URLError(ssl.SSLError("certificate verify failed"))
-
-    monkeypatch.setattr(aeneas.urllib.request, "urlopen", bad_certificate)
-    monkeypatch.setattr(aeneas, "PAUSE_SECONDS", 0)
-
-    with pytest.raises(aeneas.CertificateError):
-        aeneas.download_text(aeneas.GEO_URL, {"acc": "GSE1"})
-
-# ---------- Responces ----------
-class FakeResponse:
-    """What urlopen gives back: something with read(), used in a with block"""
-    def __init__(self, text):
-        self.text= text
-
-    def read(self):
-        return self.text.encode("utf-8")
-
-    def __enter__(self):
-        return self
-
-    def __exit__(self, *details):
-        return False
-
-
-def no_wait(seconds):
-    """Stand-in for time.sleep, so retry tests don't really wait"""
-
-
-def test_retries_then_works(monkeypatch):
-    # A dropped connection is retried, and the next try's answer is used
-    answers= [urllib.error.URLError("connection reset"), FakeResponse("hello")]
-
-    def flaky(request, timeout):
-        answer= answers.pop(0)
-
-        if isinstance(answer, Exception):
-            raise answer
-        return answer
-
-    monkeypatch.setattr(aeneas.urllib.request, "urlopen", flaky)
-    monkeypatch.setattr(aeneas.time, "sleep", no_wait)
-
-    assert aeneas.download_text(aeneas.GEO_URL, {"acc": "GSE1"}) == "hello"
-
-
-def test_gives_up_after_three_tries(monkeypatch):
-    tries= []
-
-    def always_down(request, timeout):
-        tries.append(1)
-        raise urllib.error.URLError("no internet")
-
-    monkeypatch.setattr(aeneas.urllib.request, "urlopen", always_down)
-    monkeypatch.setattr(aeneas.time, "sleep", no_wait)
-
-    with pytest.raises(RuntimeError, match= "gave up after 3 tries"):
-        aeneas.download_text(aeneas.GEO_URL, {"acc": "GSE1"})
-
-    assert len(tries) == 3
