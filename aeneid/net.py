@@ -12,7 +12,7 @@ log= logging.getLogger(__name__)
 
 # ---------- Constants ----------
 
-EUTILS_URL= "https://eutils.ncbi.nlm.nih.gov/entrez/eutils"
+EUTILS_URL= "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/"
 
 # NCBI allows 3 requests a second without an API key, 10 with one
 PAUSE_SECONDS= 0.4

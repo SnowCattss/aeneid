@@ -9,9 +9,11 @@ workbook: curated_metadata.xlsx
 
 # Only runs with one of these LibraryStrategy values go on the 'Runs overview' sheet
 # All runs go on the 'Raw' sheet
+# Leave empty ([]) to keep every assay.
 assays: [ATAC-seq]
 
 # Only runs from one of these organisms go on the 'Runs overview' sheet
+# Leave empty to keep every organism.
 organisms: [Homo sapiens]
 
 # What to write when something is known to be empty
@@ -51,6 +53,47 @@ offer_to_open_links: true
 ncbi_api_key: "" #Only add in a copied settings file (not settings.example.yaml)
 ncbi_email: ""   #Only add in a copied settings file (not settings.example.yaml)
 
-# Extra names for a cell line that Cellosaurus doesn't list, used by aeneid search.
-# Example: cell_line_synonyms: {THP-1: [THP1 monocytes, THP-1 macrophages]}
-cell_line_synonyms: {}
+# What a search looks for. Values in one category are joined with OR, categories with AND:
+# a study must match THP-1 (or another cell line listed) AND ATAC-seq AND Homo sapiens.
+# An empty list leaves that category out, except assay and organism: empty means
+# "use assays / organisms above" (default_from below). published is a date range:
+# ["2018:3000"] is 2018 on (keep the quotes, or YAML may read it as a number)
+search:
+  cell_line: []
+  assay: []
+  keyword: []
+  organism: []
+  published: []
+
+# How each category is searched. Add your own category here (e.g. disease) and use it in search.
+#   names_from: where its other names come from
+#       cellosaurus: the official name, synonyms, and misspellings from Cellosaurus
+#       synonyms: only the names under synonyms below, plus spelling variants
+#       none: only the value itself
+#   net: true casts a wide net for the category and matches spellings on your computer
+#        false makes it an exact NCBI filter on ncbi_field (ORGN organism, PDAT date, ...)
+#   default_from: the setting used when the category is left empty in search
+search_categories:
+  cell_line: {names_from: cellosaurus, net: true}
+  assay: {names_from: synonyms, net: true, default_from: assays}
+  keyword: {names_from: synonyms, net: true}
+  organism: {names_from: none, net: false, ncbi_field: ORGN, default_from: organisms}
+  published: {names_from: none, net: false, ncbi_field: PDAT}
+
+# Other names for search values, by category. Yours are added to these, not swapped for them.
+# Assay names are also how build spots an assay in a run's title when SRA labels it OTHER:
+# a title word that starts with one of them (ATACMe_THP1 -> ATAC-seq)
+synonyms:
+  cell_line: {}
+  assay:
+    ATAC-seq: [ATAC, ATACseq, ATAC seq, transposase-accessible, Omni-ATAC]
+    ChIP-Seq: [ChIP, ChIPseq, ChIP seq, chromatin immunoprecipitation]
+    CUT&RUN: [CUTRUN, CUTandRUN, CUT and RUN]
+    CUT&Tag: [CUTTag, CUTandTag, CUT and Tag]
+    RNA-Seq: [RNAseq, RNA seq, mRNA-seq, total RNA-seq]
+    Hi-C: [HiC, in situ Hi-C]
+    DNase-Hypersensitivity: [DNase-seq, DNaseseq, DNase I hypersensitivity]
+  keyword: {}
+
+# A net bigger than this many studies stops and asks first
+search_limit: 20000

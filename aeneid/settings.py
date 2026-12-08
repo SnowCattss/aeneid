@@ -12,8 +12,8 @@ log= logging.getLogger(__name__)
 DEFAULTS= {
     "tsv_dir": "GEO Metadata",
     "workbook": "curated_metadata.xlsx",
-    "assays": ["ATAC-seq"],
-    "organisms": ["Homo sapiens"],
+    "assays": [],
+    "organisms": [],
     "empty_value": "None",
     "fields": {
         "Cell_line": ["cell.line", "cell_line", "cell.type", "tissue", "source_name"],
@@ -28,9 +28,28 @@ DEFAULTS= {
     "offer_to_open_links": True,
     "ncbi_api_key": "",
     "ncbi_email": "",
-    "cell_line_synonyms": {},
+    # What search looks for, within a field is OR between cats is AND
+    "search": {
+        "cell_line": [],
+        "assay": [],
+        "keyword": [],
+        "organism": [],
+        "published": [],
+    },
+    # How cats are searched
+    "search_categories": {
+        "cell_line": {"names_from": "cellosaurus", "net": True},
+        "assay": {"names_from": "synonyms", "net": True, "default_from": "assays"},
+        "keyword": {"names_from": "synonyms", "net": True},
+        "organism": {"names_from": "none", "net": False, "ncbi_field": "ORGN", "default_from": "organisms"},
+        "published": {"names_from": "none", "net": False, "ncbi_field": "PDAT"},
+    },
+    "synonyms": {},
+    "search_limit": 20000,
 }
+
 # ---------- Main Functions ----------
+
 def load_settings(path):
     """Read the YAML file and return a dict with each setting""" 
 
@@ -39,7 +58,8 @@ def load_settings(path):
     path= Path(path)
 
     if not path.exists():
-        log.info(f"No {path.name} found, using the default settings")
+        log.warning(f"No {path.name} found, using default settings (every assay and organism). "
+        f"Copy settings.example.yaml to {path.name} to use your settings")
         return settings
 
     try:
@@ -60,8 +80,9 @@ def load_settings(path):
         if isinstance(DEFAULTS[key], list) and isinstance(value, str):
             value= [value]
         
-        if key== "fields" and isinstance(value, dict):
-            settings["fields"].update(value)
+        if isinstance(DEFAULTS[key], dict) and isinstance(value, dict):
+            # Tables are merged, so adding one category or synonym doesn't drop the rest
+            merge(settings[key], value)
         
         else:
             settings[key]= value
@@ -74,3 +95,13 @@ def load_settings(path):
     for key in ("ignore_values", "untreated_values"):
         settings[key]= [str(value).lower() for value in settings[key]]
     return settings
+
+# ---------- Helper Functions ----------
+
+def merge(base, extra):
+    """Add extra into base, tbale inside table. A value in extra wins"""
+    for key, value in extra.items():
+        if isinstance(base.get(key), dict) and isinstance(value, dict):
+            merge(base[key], value)
+        else:
+            base[key]= value

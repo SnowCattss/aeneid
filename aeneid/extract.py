@@ -10,6 +10,8 @@ Rules:
 
 import re
 
+from .names import normalize, yours
+
 # ---------- Constants ----------
 
 #Finds times like "24 h", "24h", "0.5 hr", "30 min", "2 days", "LPS-1h".
@@ -116,11 +118,16 @@ def why_left_out(run, settings):
     """The reason a run isn't on Runs overview, or None if it's kept"""
     strategy= run.get("LibraryStrategy") or ""
 
-    if strategy not in settings["assays"] and not assay_from_text(run, settings):
+    # An empty list in settings keeps every assay / organism
+    if settings["assays"] and strategy not in settings["assays"]:
         return f"assay {strategy or 'unknown'}"
 
-    if run.get("organism") not in settings["organisms"]:
+    if settings["organisms"] and run.get("organism") not in settings["organisms"]:
         return f"organism {run.get('organism') or 'unknown'}"
+    
+    # An empty list keeps every assay / organism
+    if settings["assays"] and strategy not in settings["assays"] and not assay_from_text(run, settings):
+        return f"assay {strategy or 'unknown'}"
 
     return None
 
@@ -165,7 +172,7 @@ def overview_row(gse, run, study_treatments, varying, settings):
     # Kept because the samples text names the assay, not SRA
     strategy= run.get("LibraryStrategy") or "unknown"
 
-    if strategy not in settings["assays"]:
+    if settings["assays"] and strategy not in settings["assays"]:
         others= join_parts(others, f"library strategy: {strategy}, sample text says {assay_from_text(run, settings)}")
         check_others= True
 
@@ -184,6 +191,24 @@ def overview_row(gse, run, study_treatments, varying, settings):
         "Review": review,   # a list of column names; anchises writes it as text
     }
 
+def assay_from_text(run, settings):
+    """For a run SRA labels OTHER (or nothing): the first assay in settings whose name starts
+    a word in its title, library name, or description, or ''. 'ATACMe_THP1_rep1' -> 'ATAC-seq'.
+    A run SRA labels with another assay (RNA-Seq) isn't moved"""
+    if (run.get("LibraryStrategy") or "") not in UNLABELLED:
+        return ""
+
+    words= {normalize(word) for field in ASSAY_TEXT_FIELDS for word in title_words(run.get(field, ""))}
+
+    for assay in settings["assays"]:
+        # One-word names only ('ATAC', 'ATACseq'): a phrase like 'ATAC seq' can't start a single word
+        starts= {normalize(name) for name in [assay] + yours("assay", assay, settings) if " " not in name}
+
+        if any(word.startswith(start) for word in words for start in starts if start):
+            return assay
+
+    return ""
+    
 def pick_cell_line(run, settings):
     """(cell_line, needs review). Vague fields are flagged"""
     cell_line, source= first_value(run, settings["fields"]["Cell_line"], settings)
@@ -402,19 +427,3 @@ def join_parts(*parts):
     """Join the parts that aren't empty with '; '"""
     return "; ".join(part for part in parts if part)
 
-def assay_from_text(run, settings):
-    """For a run SRA labels OTHER (or nothing): the first assay in settings whose name starts
-    a word in its title, library name, or description, or ''. 'ATACMe_THP1_rep1' -> 'ATAC-seq'.
-    A run SRA labels with another assay (RNA-Seq) isn't moved"""
-    if (run.get("LibraryStrategy") or "") not in UNLABELLED:
-        return ""
-
-    words= {word.lower() for field in ASSAY_TEXT_FIELDS for word in title_words(run.get(field, ""))}
-
-    for assay in settings["assays"]:
-        key= assay.split("-")[0].lower()   # 'ATAC-seq' -> 'atac'
-
-        if any(word.startswith(key) for word in words):
-            return assay
-
-    return ""
