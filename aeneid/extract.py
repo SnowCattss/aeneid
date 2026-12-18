@@ -11,6 +11,7 @@ Rules:
 import re
 
 from .names import normalize, yours
+from .studies import kind_of
 
 # ---------- Constants ----------
 
@@ -80,7 +81,7 @@ def build_overview_rows(gse, runs, settings):
     rows= [overview_row(gse, run, study_treatments, varying, settings) for run in kept]
     return rows, left_out
 
-def study_summary(gse, runs, rows, left_out):
+def study_summary(study, runs, rows, left_out):
     """Studies overview row for one study"""
     kept_srrs= {row["SRR"] for row in rows}
     kept_runs= [run for run in runs if run["SRR"] in kept_srrs]
@@ -99,16 +100,18 @@ def study_summary(gse, runs, rows, left_out):
 
     first= runs[0]
     return {
-        "GSE": gse,
+        "Study": study,
+        "Source": kind_of(study),
         "Cell line(s)": ", ".join(distinct(row["Cell_line"] for row in rows)),
         "Conditions": len(conditions),
-        "Samples (GSM)": len({run.get("GSM") for run in kept_runs}),
+        "Samples": len({run.get("GSM") for run in kept_runs}),
         "Runs (SRR)": len(rows),
         "Library layout": " / ".join(layouts),
         "What the experiment compares": suggest_comparison(rows),
         "Review": review,
         "Series title": first.get("series_title", ""),
         "PMID": first.get("series_pubmed_id", ""),
+        "Archive study": ", ".join(distinct(run.get("SRAStudy") for run in kept_runs)),
         "Left out": "; ".join(f"{count} {reason}" for reason, count in sorted(left_out.items())),
     }
 
@@ -178,7 +181,7 @@ def overview_row(gse, run, study_treatments, varying, settings):
 
     return {
                 "SRR": run["SRR"],
-        "GSE": gse,
+        "Study": gse,
         "Title": run.get("title", ""),
         "Cell_line": cell_line,
         "Treatment": treatment,

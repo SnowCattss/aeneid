@@ -34,7 +34,7 @@ def build_workbook(tsv_dir, workbook_path, settings, wanted= (), redo=()):
 
     workbook= anchises.open_or_create(workbook_path)
     result= BuildResult(workbook)
-    done= anchises.gses_already_done(workbook)
+    done= anchises.studies_already_done(workbook)
 
     for gse in redo:
         if gse not in done:

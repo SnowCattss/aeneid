@@ -30,6 +30,17 @@ STUDY_PATTERNS= {
 # A study number anywhere in a file name: GSE123_complete_metadata.tsv, E-MTAB-12595_complete_metadata.tsv
 STUDY_IN_NAME= re.compile("|".join(STUDY_PATTERNS.values()), re.IGNORECASE)
 
+# Runs and archive studies (SRR, ERR, DRR, SRP, ERP, DRP) all have pages here
+ENA_LINK= "https://www.ebi.ac.uk/ena/browser/view/{}"
+
+STUDY_LINKS= {
+    GEO: GEO_LINK,
+    ARRAYEXPRESS: "https://www.ebi.ac.uk/biostudies/arrayexpress/studies/{}",
+    GEA: "https://ddbj.nig.ac.jp/search/entry/gea/{}",
+    ARCHIVE: ENA_LINK,
+}
+
+
 # ---------- Main functions ----------
 def study_list(numbers= (), study_file= None):
     """Study numbers from the command line and/or list file, without repeats
@@ -69,6 +80,11 @@ def kind_of(study):
             return kind
     
     return ""
+
+def link_for(study):
+    """A study's web page; 'GSE123' its GEO page, 'ERP144790' -> its ENA page. None if it isn't a study number"""
+    page= STUDY_LINKS.get(kind_of(str(study)))
+    return page.format(study) if page else None
 
 # ---------- Helper functions ----------
 

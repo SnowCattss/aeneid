@@ -13,7 +13,7 @@ from .build import build_workbook
 from .names import CellosaurusUnavailable
 from .net import CertificateError, configure
 from .settings import load_settings
-from .studies import GEO_LINK, STUDY_IN_NAME, study_list
+from .studies import STUDY_IN_NAME, link_for, study_list
 
 # ---------- Constants ----------
 
@@ -247,19 +247,19 @@ def save_with_retry(workbook, path):
             if answer.strip().lower()== "q":
                 sys.exit("Not saved. The original file is unchanged.")
 
-def offer_to_open(gses):
-    """List the GEO pages of the new studies and open them if the answer is yes"""
-    if not gses:
+def offer_to_open(studies):
+    """List the pages of the new studies and open them if the answer is yes"""
+    if not studies:
         return
 
-    urls= [GEO_LINK.format(gse) for gse in gses]
-    print(f"\nGEO pages for the {len(urls)} new studies:")
+    urls= [link_for(study) for study in studies]
+    print(f"\nPages for the {len(urls)} new studies:")
 
     for url in urls:
         print("  " + url)
 
     if input(f"Open these {len(urls)} pages in the browser? [y/n]: ").strip().lower() != "y":
-        print("The GSE cells in the workbook have the links")
+        print("The Study cells in the workbook have the links")
         return
 
     for url in urls:
