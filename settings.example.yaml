@@ -16,6 +16,11 @@ assays: [ATAC-seq]
 # Leave empty to keep every organism.
 organisms: [Homo sapiens]
 
+# Single-cell runs (the archive lables them GENOMIC SINGLE CELL) they are left out unless this is true
+# When true they are kept and marked for review. Runs whose title only suggests single cell
+# (scATAC, snATAC, multiome, 10x) are alwayskept and marked for review
+single_cell: false
+
 # What to write when something is known to be empty
 empty_value: None
 

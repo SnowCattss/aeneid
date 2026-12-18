@@ -14,6 +14,7 @@ DEFAULTS= {
     "workbook": "curated_metadata.xlsx",
     "assays": [],
     "organisms": [],
+    "single_cell": False,
     "empty_value": "None",
     "fields": {
         "Cell_line": ["cell.line", "cell_line", "cell.type", "tissue", "source_name"],

@@ -39,7 +39,13 @@ UNLABELLED= ("OTHER", "")
 # Where an unlabelled run's assay is looked for
 ASSAY_TEXT_FIELDS= ("title", "LibraryName", "description")
 
-# ---------- Main Functions ----------
+# What the archives put in LibrarySource for single-cell libraries (GENOMIC SINGLE CELL)
+SINGLE_CELL_SOURCE= "SINGLE CELL"
+# Words that suggest single-cell data the archive didn't lable, looked for in title and library name only
+SINGLE_CELL_WORDS= ("singlecell", "singlenucle", "scatac", "snatac", "multiome", "10x")
+SINGLE_CELL_FIELDS= ("title", "LibraryName")
+
+# # ---------- Main Functions ----------
 
 def build_overview_rows(gse, runs, settings):
     """Returns (Runs overview rows for the runs kept, {reason left out: count})"""
@@ -121,14 +127,34 @@ def why_left_out(run, settings):
     """The reason a run isn't on Runs overview, or None if it's kept"""
     strategy= run.get("LibraryStrategy") or ""
 
-    # An empty list keeps every assay / organism
-    if settings["assays"] and strategy not in settings["assays"] and not assay_from_text(run, settings):
+    # A run SRA labels OTHER is kept if its title names an assay in settings (assay_from_text)
+    if not assay_matches(strategy, settings) and not assay_from_text(run, settings):
         return f"assay {strategy or 'unknown'}"
 
     if settings["organisms"] and run.get("organism") not in settings["organisms"]:
         return f"organism {run.get('organism') or 'unknown'}"
 
+    if is_single_cell(run) and not settings["single_cell"]:
+        return "single cell"
+
     return None
+
+def assay_matches(strategy, settings):
+    """True if the library strategy is one of the assays in settings, however it's written:
+    'ATAC_SEQ' and 'atac-seq' match 'ATAC-seq'. An empty assays list matches every one"""
+    if not settings["assays"]:
+        return True
+    
+    return normalize(strategy) in {normalize(assay) for assay in settings["assays"]}
+
+def is_single_cell(run):
+    """True if the archive labels the run single cell (GENOMIC SINGLE CELL, TRANSCRIPTOMIC SINGLE CELL)"""
+    return SINGLE_CELL_SOURCE in (run.get("LibrarySource") or "").upper()
+
+def single_cell_words(run):
+    """Single-cell words in a run's title or library name: 'PBMC_scATAC_rep1' -> ['scatac']"""
+    text= normalize(" ".join(run.get(field) or "" for field in SINGLE_CELL_FIELDS))
+    return [word for word in SINGLE_CELL_WORDS if word in text]
 
 def overview_row(gse, run, study_treatments, varying, settings):
     """Runs overview values for one run"""
@@ -171,8 +197,16 @@ def overview_row(gse, run, study_treatments, varying, settings):
     # Kept because the samples text names the assay, not SRA
     strategy= run.get("LibraryStrategy") or "unknown"
 
-    if settings["assays"] and strategy not in settings["assays"]:
+    if not assay_matches(strategy, settings):
         others= join_parts(others, f"library strategy: {strategy}, sample text says {assay_from_text(run, settings)}")
+        check_others= True
+
+    # A single-cell run is only here when single_cell is on; either way a person checks it
+    if is_single_cell(run):
+        others= join_parts(others, f"library source: {run.get('LibrarySource')}")
+        check_others= True
+    elif single_cell_words(run):
+        others= join_parts(others, f"may be single cell (title says {', '.join(single_cell_words(run))})")
         check_others= True
 
     for column, check in (("Cell_line", check_cell_line), ("Treatment", check_treatment), ("Time", check_time), ("Others", check_others)):
