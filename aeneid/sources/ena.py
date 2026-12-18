@@ -19,6 +19,9 @@ PORTAL_URL= "https://www.ebi.ac.uk/ena/portal/api/"
 
 FASTQ_FIELDS= ("fastq_ftp", "fastq_aspera", "fastq_md5")
 
+# Runs asked for per request in runs_by_accession
+BATCH= 100
+
 # What run search asks for. Each name is in ENA's returnFields list for read_run
 RUN_FIELDS= ("run_accession", "experiment_accession", "secondary_study_accession", "study_accession",
              "study_alias", "study_title", "secondary_sample_accession", "sample_accession",
@@ -65,6 +68,16 @@ def search_runs(query, fields= RUN_FIELDS):
 
     return list(csv.DictReader(io.StringIO(text), delimiter= "\t"))
 
+def runs_by_accession(accessions, fields= RUN_FIELDS):
+    """The runs with these accessions, 100 per reuqest"""
+    runs= []
+
+    for start in range(0, len(accessions), BATCH):
+        batch= accessions[start:start + BATCH]
+        runs.extend(search_runs(" OR ".join(f'run_accession="{run}"' for run in batch), fields))
+
+    return runs
+
 def as_run(row):
     """One ENA run with the SRA run table's column names:
     {'run_accession': 'DRR1', 'library_strategy': 'ATAC-seq'} -> {'Run': 'DRR1', 'LibraryStrategy': 'ATAC-seq'}.
@@ -91,7 +104,7 @@ def portal(endpoint, params):
     """Text from one Portal API endpoint. A request ENA turns down raises RuntimeError with ENA's reason"""
     try:
         return download_text(PORTAL_URL + endpoint, params)
-
+ 
     except urllib.error.HTTPError as error:
         reason= error.read().decode("utf-8", errors= "replace").strip()
         raise RuntimeError(f"ENA didn't accept the request ({error.code}): {reason[:300]}") from error
@@ -104,6 +117,6 @@ def add_ena_links(links, accession):
     except (OSError, RuntimeError) as error:
         log.info(f"  no ENA links for {accession} ({error})")
         return
-
+ 
     for row in csv.DictReader(io.StringIO(text), delimiter= "\t"):
         links[row.get("run_accession") or accession]= row

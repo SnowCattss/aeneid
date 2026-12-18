@@ -11,7 +11,7 @@ Rules:
 import re
 
 from ..search.names import normalize, yours
-from ..studies import kind_of
+from ..studies import GEO, kind_of
 
 # ---------- Constants ----------
 
@@ -95,6 +95,9 @@ def study_summary(study, runs, rows, left_out):
     layouts= sorted({run.get("LibraryLayout", "").title() for run in kept_runs} - {""})
     conditions= {tuple(row[column] for column in CONDITION_COLUMNS) for row in rows}
 
+    # A GEO sample is a GSM. Other studies' samples are counted by BioSample
+    sample_column= "GSM" if kind_of(study)== GEO else "BioSample"
+ 
     flagged= {name for row in rows for name in row["Review"]}
     review= []
 
@@ -110,7 +113,7 @@ def study_summary(study, runs, rows, left_out):
         "Source": kind_of(study),
         "Cell line(s)": ", ".join(distinct(row["Cell_line"] for row in rows)),
         "Conditions": len(conditions),
-        "Samples": len({run.get("GSM") for run in kept_runs}),
+        "Samples": len({run.get(sample_column) for run in kept_runs}),
         "Runs (SRR)": len(rows),
         "Library layout": " / ".join(layouts),
         "What the experiment compares": suggest_comparison(rows),
@@ -459,4 +462,3 @@ def title_words(title):
 def join_parts(*parts):
     """Join the parts that aren't empty with '; '"""
     return "; ".join(part for part in parts if part)
-

@@ -1,67 +1,77 @@
-"""Download run-level metadata for GEO series, following the R package dante.
+"""Download run-level metadata for any study
 
-For each GSE, GSExxxxx_complete_metadata.tsv has one row per sequencing run (SRR) with:
-    - The SRA run table (layout, platform, read counts, ...)
-    - The GEO sample fields (GSM, title, source, organism, characteristics)
-    - A few GEO fields (treatment and growth protocol, description, the series PubMed ID)
+For each study, <study>_complete_metadata.tsv has one row per sequencing run with:
+    - The run's archive details (layout, platform, read counts, etc..)
+    - What each sample is: the GEO sample fields for a GSE, its BioSample attributes otherwise
+    - The study's title and PubMed ID (series_title, series_pubmed_id)
     - FASTQ download links from ENA
+
+Each kind of study has its own route:
+    GSE          runs from the SRA run table, samples and title from GEO
+    E-MTAB-      runs from ENA by the archive study its ArrayExpress record links to
+    E-GEAD-      runs from ENA by the runs its GEA entry lists
+    SRP/ERP/DRP  runs from ENA by the archive study, also gives the title
 
 Used by 'aeneid fetch' and 'aeneid build --fetch'
 """
 
 import csv
-import io
 import logging
-import re
-import urllib.error
 
-from .sources.ena import FASTQ_FIELDS, get_fastq_links
-from .sources.net import EUTILS_URL, download_text
-from .studies import GEO, kind_of, tsv_path, write_messages
+from .sources import arrayexpress, gea, geo
+from .sources.biosample import get_biosamples
+from .sources.ena import (
+    FASTQ_FIELDS,
+    as_run,
+    get_fastq_links,
+    runs_by_accession,
+    search_runs,
+)
+from .studies import ARRAYEXPRESS, GEA, GEO, kind_of, tsv_path, write_messages
 
 log= logging.getLogger(__name__)
 
 # ---------- Constants ----------
 
-GEO_URL= "https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi"
-RUNINFO_URL= "https://trace.ncbi.nlm.nih.gov/Traces/sra-db-be/runinfo"
+# A study_alias like phs000159 is a dbGaP study: its reads need an approved application
+DBGAP_PREFIX= "phs"
 
 # ---------- Main Functions ----------
 
-def pull_studies(gses, out_dir):
-    """Pull every GSE in list into out_dir andreturn the ones saved.
-    A superseries has no samples of its own, so it's not saved: its subseries are added to
+def pull_studies(studies, out_dir):
+    """Pull every study in the list into out_dir and return the ones saved.
+    A GEO superseries has no samples of its own, so it's not saved: its subseries are added to
     the end of the list instead. message.txt says this"""
     out_dir.mkdir(parents= True, exist_ok= True)
-    queue= list(gses)
+    queue= list(studies)
     ready= []
     failed= []
     messages= []
 
-    # queue can grow while looping
-    for number, gse in enumerate(queue, start= 1):
-        log.info(f"\n[{number}/{len(queue)}] {gse}")
+    # A queue can grow while looping
+    for number, study in enumerate(queue, start= 1):
+        log.info(f"\n[{number}/{len(queue)}] {study}")
 
         try:
-            if kind_of(gse) != GEO:
-                raise RuntimeError(f"fetching {kind_of(gse)} studies isn't supported yet")
-                
-            series= get_series(gse)
-            parts= subseries_of(series)
+            series= None
 
-            if parts:
-                new= [part for part in parts if part not in queue]
-                queue.extend(new)
-                messages.append(superseries_message(gse, parts, new))
-                log.info(f"   SuperSeries: pulling its SubSeries instead ({', '.join(parts)})")
-                continue
-        
-            pull_one(gse, out_dir, series)
-            ready.append(gse)
+            if kind_of(study)== GEO:
+                series= geo.get_series(study)
+                parts= geo.subseries_of(series)
+
+                if parts:
+                    new= [part for part in parts if part not in queue]
+                    queue.extend(new)
+                    messages.append(superseries_message(study, parts, new))
+                    log.info(f"   SuperSeries: pulling its SubSeries instead ({', '.join(parts)})")
+                    continue
+    
+            pull_one(study, out_dir, series)
+            ready.append(study)
     
         except (OSError, RuntimeError, csv.Error) as error:
             log.info(f"    FAILED: {error}")
-            failed.append(f"{gse}\t{error}")
+            failed.append(f"{study}\t{error}")
 
     log.info(f"\nDone: {len(ready)} studies saved in {out_dir}")
 
@@ -74,14 +84,33 @@ def pull_studies(gses, out_dir):
 
     return ready
 
-def pull_one(gse, out_dir, series= None):
-    """Download everything for one GSE adn write it to GSExxxxx_complete_metadata.tsv
-    series can be passed in when it's already been downloaded"""
-    series= series or get_series(gse)
-    samples= get_samples(gse)
-    log.info(f"    {len(samples)} samples in GEO")
+def pull_one(study, out_dir, series= None):
+    """Download everything for one study adn write it to <study>_complete_metadata.tsv
+    sReturns the number of runs. series: a GSE's series record, when it's already been downloaded"""
+    kind= kind_of(study)
 
-    runs= get_runs(series, samples)
+    if kind== GEO:
+        rows= geo_rows(study, series or geo.get_series(study))
+    elif kind== ARRAYEXPRESS:
+        rows= arrayexpress_rows(study)
+    elif kind== GEA:
+        rows= gea_rows(study)
+    else:
+        rows= archive_rows(study)
+
+    out_file= tsv_path(out_dir, study)
+    write_rows(rows, out_file)
+    log.info(f"    saved {out_file.name}")
+    return len(rows)
+
+# ---------- Routes ----------
+
+def geo_rows(gse, series):
+    """A GSE's runs from the SRA run table, each with tis GEO sample's fields"""
+    samples= geo.get_samples(gse)
+    log.info(f"     {len(samples)} samples in GEO")
+
+    runs= geo.get_runs(series, samples)
     log.info(f"    {len(runs)} runs in SRA")
 
     if not runs:
@@ -89,7 +118,7 @@ def pull_one(gse, out_dir, series= None):
 
     sample_by_srx= {sample["SRX_from_geo"]: sample for sample in samples}
     fastq= get_fastq_links(runs)
-    extra= {"series_title": first(series, "Series_title"),
+    extra= {"series_title": geo.first(series, "Series_title"),
             "series_pubmed_id": ";".join(series.get("Series_pubmed_id", []))}
     rows= []
 
@@ -102,179 +131,101 @@ def pull_one(gse, out_dir, series= None):
         row.update({field: links.get(field, "") for field in FASTQ_FIELDS})
         rows.append(row)
 
-    # Every column any row has, in the order first seen
-    columns= list(dict.fromkeys(key for row in rows for key in row))
-    out_file= tsv_path(out_dir, gse)
+    return rows
 
-    # newline="" lets the csv module control line endings (without it Windows gets blank lines)
+def arrayexpress_rows(study):
+    """An E-MTAB study's runs, found by the archive study its record links to (ERP144790)"""
+    record= arrayexpress.get_study(study)
+
+    if not record["archive_studies"]:
+        raise RuntimeError("ArrayExpress links no archive study, so there are no runs to fetch")
+
+    runs= []
+
+    for archive in record["archive_studies"]:
+        runs.extend(search_runs(f'secondary_study_accession="{archive}"'))
+
+    return archive_run_rows(runs, record["title"], record["pubmed_id"])
+
+def gea_rows(study):
+    """An E-GEAD study's runs, found by the runs its entry lists (a Japanese run dosent name its E-GEAD)"""
+    record= gea.get_study(study)
+
+    if not record["runs"]:
+        raise RuntimeError("GEA lists no public runs for this study")
+
+    return archive_run_rows(runs_by_accession(record["runs"]), record["title"], record["pubmed_id"])
+
+def archive_rows(study):
+    """An archive study's runs (SRP, ERP, OR DRP). With no write-up, the archive study's own title is used"""
+    runs= search_runs(f'secondary_study_accession="{study}"')
+    title= runs[0]
+    title= runs[0]["study_title"] if runs else ""
+    return archive_run_rows(runs, title, "")
+ 
+# ---------- Helper Functions ----------
+
+def archive_run_rows(runs, title, pubmed_id):
+    """Rows for runs from ENA, with the SRA run table's column names and each sample's BioSample attributes. 
+    Title and pubmed_id are the write-up's, written as series_title and series_pubmed_id"""
+    log.info(f"    {len(runs)} runs in ENA")
+ 
+    if not runs:
+        raise RuntimeError("No archive runs found")
+ 
+    controlled= sorted({run["study_alias"] for run in runs if run["study_alias"].lower().startswith(DBGAP_PREFIX)})
+ 
+    if controlled:
+        raise RuntimeError(f"controlled access (dbGaP {', '.join(controlled)}), left out")
+ 
+    runs= [as_run(run) for run in runs]
+    samples= get_biosamples(run["BioSample"] for run in runs)
+    log.info(f"    {len(samples)} samples in BioSample")
+    extra= {"series_title": title, "series_pubmed_id": pubmed_id}
+    rows= []
+ 
+    for run in runs:
+        sample= samples.get(run["BioSample"], {})
+        row= {"SRR": run["Run"], "SRX": run["Experiment"]}
+        row.update({key: value for key, value in run.items() if key != "Run" and key not in FASTQ_FIELDS})
+        row["title"]= run["sample_title"] or sample.get("biosample_title", "")
+        row["organism"]= sample.get("organism") or run["ScientificName"]
+ 
+        # Named the way GEO characteristics are ('organism part' -> 'organism.part'). A BioSample
+        # value fills a column the run left blank (cell_line), but never replaces one
+        for name, value in sample.items():
+            name= geo.column_name(name)
+ 
+            if not row.get(name):
+                row[name]= value
+ 
+        row.update(extra)
+        # Blank when ENA made no FASTQ files (10x runs)
+        row.update({field: run.get(field, "") for field in FASTQ_FIELDS})
+        rows.append(row)
+ 
+    return rows
+
+def write_rows(rows, out_file):
+    """Write the rows as a .tsv, with every column any row has, in the order first seen"""
+    columns= list(dict.fromkeys(key for row in rows for key in row))
+
+    # \n lets the csv module control line ending (without it windows gets blank lines)
     with open(out_file, "w", newline= "", encoding= "utf-8") as handle:
-        # restval fills in columns a row doesn't have
+        # restval fills in columns a row dosen't have
         writer= csv.DictWriter(handle, fieldnames= columns, delimiter= "\t", restval= "")
         writer.writeheader()
         writer.writerows(rows)
 
-    log.info(f"    saved {out_file.name}")
-    return len(rows)
-
-# ---------- Helper Functions ----------
-
-def get_series(gse):
-    """Series record: title, pubmed ID, links to SRA"""
-    text= download_text(GEO_URL, {"acc": gse, "targ": "self", "form": "text", "view": "brief"})
-    records= parse_soft(text)
-
-    if not records:
-        raise RuntimeError("GEO returned nothing; check GSE number")
-
-    return records[0]
-
-def subseries_of(series):
-    """The subseries a superseries is made of, or [] for a normal series"""
-    parts= []
-
-    for relation in series.get("Series_relation", []):
-        parts.extend(re.findall(r"SuperSeries of:\s*(GSE\d+)", relation, flags= re.IGNORECASE))
-
-    return parts
-
 def superseries_message(gse, parts, new):
-    """'GSE10: not added, SuperSeries of GSE1, GSE2. Pulled GSE2 (GSE1 was already on the list)'"""
     message= f"{gse}: not added, SuperSeries of {', '.join(parts)}."
 
     if new:
-        message+= f" Pulled {', '.join(new)}"
+        message += f" Pulled {', '.join(new)}"
 
     already= [part for part in parts if part not in new]
 
     if already:
-        message+= f" ({', '.join(already)} {'was' if len(already)== 1 else 'were'} already on the list)"
+        message += f" ({', '.join(already)} {'was' if len(already)== 1 else 'were'} already on the list)"
 
     return message
-
-def get_samples(gse):
-    """ One ditc per sample in series"""
-
-    text= download_text(GEO_URL, {"acc": gse, "targ": "gsm", "form": "text", "view": "brief"})
-    samples= []
-
-    for record in parse_soft(text):
-        sample= {
-            "GSM": record["_id"],
-            "title": first(record, "Sample_title"),
-            "source_name": first(record, "Sample_source_name_ch1"),
-            "organism": first(record, "Sample_organism_ch1"),
-            "library_strategy_geo": first(record, "Sample_library_strategy"),
-            "treatment_protocol": joined(record, "Sample_treatment_protocol_ch1"),
-            "growth_protocol": joined(record, "Sample_growth_protocol_ch1"),
-            "description": joined(record, "Sample_description"),
-        }
-
-        for number, line in enumerate(record.get("Sample_characteristics_ch1", []), start= 1):
-
-            if ":" in line:
-                key, value= line.split(":", 1)
-                sample[column_name(key)]= value.strip()
-            
-            else:
-                sample[f"characteristic_{number}"]= line.strip()
-
-        sample["SRX_from_geo"]= ""
-
-        for relation in record.get("Sample_relation", []):
-            match= re.search(r"SRX\d+", relation)
-
-            if match:
-                sample["SRX_from_geo"]= match.group(0)
-        
-        samples.append(sample)
-    
-    return samples
-
-def parse_soft(text):
-    """Split's GEO's SOFT text into records, one dict per series or sample.
-    Lines that repeat (characteristics) are kept as a list """
-    records= []
-    current= None
-    
-    for line in text.splitlines():
-
-        if line.startswith("^"):
-            current= {"_id": line.split("=", 1)[-1].strip()}
-            records.append(current)
-
-        elif line.startswith("!") and current is not None and "=" in line:
-            key, value= line[1:].split("=", 1)
-            current.setdefault(key.strip(), []).append(value.strip())
-
-    return records
-
-def first(record, field):
-    """First value of a field or ''"""
-    values= record.get(field, [])
-    return values[0] if values else ""
-
-def joined(record, field):
-    """Join values of a field into one string"""
-    return " ".join(record.get(field, []))
-
-def column_name(key):
-    """Turn a characteristic label into a column name: 'cell line' -> 'cell.line'"""
-    return re.sub(r"[^A-Za-z0-9_.]", ".", key.strip())
-
-def get_runs(series, samples):
-    """Each SRR that belongs to this series (an SRA study can be shared by several series)"""
-    wanted_srx= {s["SRX_from_geo"] for s in samples if s["SRX_from_geo"]}
-    study_ids= set()
-
-    for relation in series.get("Series_relation", []):
-        study_ids.update(re.findall(r"SRP\d+", relation))
-
-    runs= []
-
-    for srp in sorted(study_ids):
-        runs.extend(get_runs_for(srp))
-    
-    # Any of this series' samples the SRP lookup missed get looked up one by one
-    have= {r.get("Experiment") for r in runs}
-
-    for srx in sorted(wanted_srx - have):
-        runs.extend(get_runs_for(srx))
-
-    # Keep this series' runs, each once
-    unique= {}
-
-    for run in runs:
-
-        if run.get("Experiment") in wanted_srx and run["Run"] not in unique:
-            unique[run["Run"]]= run
-    
-    return list(unique.values())
-
-def get_runs_for(accession): 
-    """SRA run table for an SRP or SRX. Falls back to E-utilities if the direct lookup fails"""
-    try:
-        runs= read_runinfo(download_text(RUNINFO_URL, {"acc": accession}))
-
-        if runs:
-            return runs
-        
-    except (urllib.error.URLError, RuntimeError) as error:
-        log.info(f"     Direct SRA lookup failed for {accession} ({error}), trying E-utilities")
-
-    found= download_text(EUTILS_URL + "esearch.fcgi",
-                          {"db": "sra", "term": accession, "retmax": 10000})
-    
-    ids= re.findall(r"<Id>(\d+)</Id>", found)
-
-    if not ids:
-        return []
-    
-    text= download_text(EUTILS_URL + "efetch.fcgi",
-                        {"db": "sra", "id": ",".join(ids), "rettype": "runinfo", "retmode": "text"})
-    return read_runinfo(text)
-
-def read_runinfo(text):
-    """The SRA run table comes back as CSV, sometimes with the header repeated. Returns a list of dicts"""
-    rows= list(csv.DictReader(io.StringIO(text)))
-    
-    return [row for row in rows if row.get("Run") and row.get("Run") != "Run"]
