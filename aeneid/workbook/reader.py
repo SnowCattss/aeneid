@@ -3,7 +3,7 @@
 import csv
 from pathlib import Path
 
-from .studies import STUDY_IN_NAME
+from ..studies import STUDY_IN_NAME
 
 
 # ---------- Main Functions ----------

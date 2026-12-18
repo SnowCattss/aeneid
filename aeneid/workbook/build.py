@@ -2,9 +2,9 @@ import logging
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from ..aeneas import pull_studies
+from ..studies import tsv_path, write_messages
 from . import anchises, extract, reader
-from .aeneas import pull_studies
-from .studies import tsv_path, write_messages
 
 log= logging.getLogger(__name__)
 

@@ -10,7 +10,7 @@ import urllib.error
 import pytest
 
 from aeneid import aeneas
-from aeneid.reader import read_tsv_folder
+from aeneid.workbook.reader import read_tsv_folder
 
 # What GEO sends back
 SERIES_SOFT= """^SERIES = GSE1

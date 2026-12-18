@@ -15,8 +15,8 @@ dev = ["pytest"]
 [project.scripts]
 aeneid = "aeneid.cli:main"
 
-[tool.setuptools]
-packages = ["aeneid"]
+[tool.setuptools.packages.find]
+include = ["aeneid*"]
 
 [tool.setuptools.dynamic]
 version = {attr = "aeneid.__version__"}

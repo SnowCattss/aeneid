@@ -10,8 +10,8 @@ Rules:
 
 import re
 
-from .names import normalize, yours
-from .studies import kind_of
+from ..search.names import normalize, yours
+from ..studies import kind_of
 
 # ---------- Constants ----------
 

@@ -7,13 +7,15 @@ import sys
 import webbrowser
 from pathlib import Path
 
-from . import __version__, anchises, sibyl
+from . import __version__
 from .aeneas import pull_studies
-from .build import build_workbook
-from .names import CellosaurusUnavailable
-from .net import CertificateError, configure
+from .search import sibyl
+from .search.names import CellosaurusUnavailable
 from .settings import load_settings
+from .sources.net import CertificateError, configure
 from .studies import STUDY_IN_NAME, link_for, study_list
+from .workbook import anchises
+from .workbook.build import build_workbook
 
 # ---------- Constants ----------
 

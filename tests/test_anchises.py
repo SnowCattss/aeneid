@@ -2,8 +2,8 @@ import openpyxl
 import pytest
 
 from aeneid import anchises
-from aeneid.extract import build_overview_rows, study_summary
-from aeneid.reader import read_tsv_folder
+from aeneid.workbook.extract import build_overview_rows, study_summary
+from aeneid.workbook.reader import read_tsv_folder
 
 
 def build(path, data_dir, settings, redo= ()):

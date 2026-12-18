@@ -12,7 +12,7 @@ from openpyxl.formatting.rule import FormulaRule
 from openpyxl.styles import Alignment, Font, PatternFill
 from openpyxl.utils import get_column_letter
 
-from .studies import ENA_LINK, kind_of, link_for
+from ..studies import ENA_LINK, kind_of, link_for
 
 # ---------- Constants ----------
 

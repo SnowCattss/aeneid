@@ -20,8 +20,8 @@ from dataclasses import dataclass, field
 from functools import lru_cache
 from pathlib import Path
 
+from ..sources.net import EUTILS_URL, download_text
 from .names import MISSPELLING, get_names, normalize
-from .net import EUTILS_URL, download_text
 
 log= logging.getLogger(__name__)
 

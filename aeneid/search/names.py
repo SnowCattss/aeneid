@@ -17,7 +17,7 @@ import re
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
-from .net import download_text
+from ..sources.net import download_text
 
 log= logging.getLogger(__name__)
 

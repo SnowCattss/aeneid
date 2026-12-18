@@ -1,0 +1,1127 @@
+{
+  "accno" : "E-MTAB-6701",
+  "attributes" : [ {
+    "name" : "Title",
+    "value" : "Reconstructing the human first trimester fetal-maternal interface using single cell transcriptomics - 10x data"
+  }, {
+    "name" : "ReleaseDate",
+    "value" : "2018-10-02"
+  }, {
+    "name" : "RootPath",
+    "value" : "E-MTAB-6701"
+  }, {
+    "name" : "AttachTo",
+    "value" : "ArrayExpress"
+  } ],
+  "section" : {
+    "accno" : "s-E-MTAB-6701",
+    "type" : "Study",
+    "attributes" : [ {
+      "name" : "Title",
+      "value" : "Reconstructing the human first trimester fetal-maternal interface using single cell transcriptomics - 10x data"
+    }, {
+      "name" : "Study type",
+      "value" : "baseline"
+    }, {
+      "name" : "Study type",
+      "value" : "RNA-seq of coding RNA from single cells",
+      "valqual" : [ {
+        "name" : "Ontology",
+        "value" : "EFO"
+      }, {
+        "name" : "TermId",
+        "value" : "EFO_0005684"
+      } ]
+    }, {
+      "name" : "Organism",
+      "value" : "Homo sapiens"
+    }, {
+      "name" : "Description",
+      "value" : "To explore the interactions between the range of maternal and fetal placental cell types present, we profiled the transcriptomes of more than 50,000 single cells from matched first trimester samples of maternal blood and decidua, as well as fetal cells from the placenta itself. RNA-seq was done using the standard 10x chromium v2 chemistry."
+    } ],
+    "links" : [ [ {
+      "url" : "E-MTAB-7304",
+      "attributes" : [ {
+        "name" : "Type",
+        "value" : "Biostudies"
+      } ]
+    } ], [ {
+      "url" : "ERP110450",
+      "attributes" : [ {
+        "name" : "Type",
+        "value" : "ENA"
+      } ]
+    }, {
+      "url" : "E-MTAB-6701",
+      "attributes" : [ {
+        "name" : "Type",
+        "value" : "gxa-sc"
+      } ]
+    } ] ],
+    "subsections" : [ [ {
+      "accno" : "P-MTAB-73445",
+      "type" : "Protocols",
+      "attributes" : [ {
+        "name" : "Name",
+        "value" : "P-MTAB-73445"
+      }, {
+        "name" : "Type",
+        "value" : "nucleic acid extraction protocol",
+        "valqual" : [ {
+          "name" : "Ontology",
+          "value" : "EFO"
+        }, {
+          "name" : "TermId",
+          "value" : "EFO_0002944"
+        } ]
+      }, {
+        "name" : "Description",
+        "value" : "RNA was converted into cDNA and amplified as part of the 10x v2 chemistry."
+      } ]
+    }, {
+      "accno" : "P-MTAB-73446",
+      "type" : "Protocols",
+      "attributes" : [ {
+        "name" : "Name",
+        "value" : "P-MTAB-73446"
+      }, {
+        "name" : "Type",
+        "value" : "nucleic acid library construction protocol",
+        "valqual" : [ {
+          "name" : "Ontology",
+          "value" : "EFO"
+        }, {
+          "name" : "TermId",
+          "value" : "EFO_0004184"
+        } ]
+      }, {
+        "name" : "Description",
+        "value" : "Libraries were constructed using the 10x v2 chemistry"
+      } ]
+    }, {
+      "accno" : "P-MTAB-73444",
+      "type" : "Protocols",
+      "attributes" : [ {
+        "name" : "Name",
+        "value" : "P-MTAB-73444"
+      }, {
+        "name" : "Type",
+        "value" : "sample collection protocol",
+        "valqual" : [ {
+          "name" : "Ontology",
+          "value" : "EFO"
+        }, {
+          "name" : "TermId",
+          "value" : "EFO_0005518"
+        } ]
+      }, {
+        "name" : "Description",
+        "value" : "Placental and decidual tissue for immunohistochemistry were obtained from elective terminations of normal pregnancies at Addenbrooke’s Hospital between 6 and 12 weeks gestation. Decidual and placental tissue were washed in HAMS F12 medium, macroscopically separated and then washed for at least 10 mins in RPMI or HAMS F12 medium respectively before processing.Decidual tissues were chopped using scalpels into approximately 0.2 mm3 cubes and enzymatically digested in 15ml 0.4mg/mL collagenase V (Sigma, C-9263) solution in RPMI 1640 medium (ThermoFisher Scientific, 21875-034)/10% FCS (Biosfera, FB-1001) at 37°C for 45 min. The supernatant was diluted with medium and passed through 100um cell sieve (Corning, 431752) and then 40um cell sieve (Corning, 431750). The flow-through was centrifuged and resuspended in 5ml of red blood cell lysis buffer (Invitrogen, 00-4300) for 10min.Each first trimester placenta was placed in a petri dish and the placental villi were scraped from the chorionic membrane using a scalpel. The stripped membrane was discarded and the resultant villous tissue was enzymatically digested in 70 ml 0.2% trypsin 250 (Pan Biotech P10-025100P)/0.02% EDTA (Sigma E9884) in PBS with stirring at 37°c for 9 min. The disaggregated cell suspension was passed through sterile muslin gauze (Winware food grade) and washed through with Hams F12 medium (Biosera SM-H0096) containing 20% FBS (Biosera FB-1001). Cells were pelleted from the filtrate by centrifugation and re-suspended in Hams F12. The undigested, gelatinous tissue remnant was retrieved from the gauze and further digested with 10-15 ml collagenase V at 1.0mg/ml (Sigma C9263) in Hams F12 medium/10% FBS with gentle shaking at 37°C for 10 min. The disaggregated cell suspension from collagenase digestion was passed through sterile muslin gauze and the cells pelleted from the filtrate as before. Cells obtained from both enzyme digests were pooled together and passed through 100um cell sieve (Corning, 431752) and washed in Hams F12. The flow-through was centrifuged and resuspended in 5ml of red blood cell lysis buffer (Invitrogen, 00-4300) for 10min.Decidual and blood cells were incubated at 4°C with 2.5ul of antibodies in 1% FBS in DPBS without Calcium and Magnesium (ThermoFisher Scientific, 14190136). DAPI was used for live/dead discrimination. We used an antibody panel (Fig xxx) designed to enrich for certain population for single-cell sorting and single-cell RNA sequencing (scRNA-seq). Cells were sorted using a Becton Dickinson (BD) FACS Aria Fusion with 5 excitation lasers (355nm, 405nm, 488nm, 561nm and 635nm Red), and 18 fluorescent detectors plus forward and side scatter. The sorter was controlled using BD FACS DIVA software (version 7).For the droplet RNA-seq methods, blood and decidual cells were sorted into immune (CD45+) and non-immune (CD45-) fractions. Only viable cells were considered, and B cells (CD19+/CD20+) cells were excluded from our analysis. Placental cells were stained for DAPI and only viable cells were sorted. Cells were sorted into an eppendorf containing PBS with 0.04% BSA. Cells were immediately counted using a Neubauer hemocytometer and loaded in the 10x-genomics machine."
+      } ]
+    }, {
+      "accno" : "P-MTAB-73447",
+      "type" : "Protocols",
+      "attributes" : [ {
+        "name" : "Name",
+        "value" : "P-MTAB-73447"
+      }, {
+        "name" : "Type",
+        "value" : "nucleic acid sequencing protocol",
+        "valqual" : [ {
+          "name" : "Ontology",
+          "value" : "EFO"
+        }, {
+          "name" : "TermId",
+          "value" : "EFO_0004170"
+        } ]
+      }, {
+        "name" : "Description",
+        "value" : "The libraries were sequenced on an Illumina HiSeq 4000 with v4 chemistry (PE, Read 1: 26 cycles; i7 index:8 cycles, i5 index: 0 cycles. Read 2: 98 cycles)."
+      }, {
+        "name" : "Hardware",
+        "value" : "Illumina HiSeq 4000"
+      } ]
+    }, {
+      "accno" : "P-MTAB-73448",
+      "type" : "Protocols",
+      "attributes" : [ {
+        "name" : "Name",
+        "value" : "P-MTAB-73448"
+      }, {
+        "name" : "Type",
+        "value" : "normalization data transformation protocol",
+        "valqual" : [ {
+          "name" : "Ontology",
+          "value" : "EFO"
+        }, {
+          "name" : "TermId",
+          "value" : "EFO_0003816"
+        } ]
+      }, {
+        "name" : "Description",
+        "value" : "The count matrix was generated by the Cell Ranger Single-Cell Software Suite (version 2.0, 10x Genomics Inc)"
+      } ]
+    } ], {
+      "type" : "Author",
+      "attributes" : [ {
+        "name" : "Name",
+        "value" : "Johan Henriksson"
+      }, {
+        "name" : "Email",
+        "value" : "mahogny@areta.org"
+      }, {
+        "name" : "Role",
+        "value" : "submitter"
+      }, {
+        "name" : "affiliation",
+        "value" : "o1",
+        "reference" : true
+      } ]
+    }, {
+      "type" : "Author",
+      "attributes" : [ {
+        "name" : "Name",
+        "value" : "Mirjana Efremova"
+      }, {
+        "name" : "Email",
+        "value" : "me5@sanger.ac.uk"
+      }, {
+        "name" : "affiliation",
+        "value" : "o2",
+        "reference" : true
+      } ]
+    }, {
+      "type" : "Author",
+      "attributes" : [ {
+        "name" : "Name",
+        "value" : "Roser Vento Tormo"
+      }, {
+        "name" : "Email",
+        "value" : "rv4@sanger.ac.uk"
+      }, {
+        "name" : "affiliation",
+        "value" : "o3",
+        "reference" : true
+      } ]
+    }, {
+      "accno" : "o1",
+      "type" : "Organization",
+      "attributes" : [ {
+        "name" : "Name",
+        "value" : "Wellcome Sanger Institute"
+      }, {
+        "name" : "Address",
+        "value" : "Wellcome Genome Campus Hinxton, Cambridgeshire, CB10 1SA. UK"
+      } ]
+    }, {
+      "accno" : "o2",
+      "type" : "Organization",
+      "attributes" : [ {
+        "name" : "Name",
+        "value" : "Wellcome Sanger Institute"
+      }, {
+        "name" : "Address",
+        "value" : "Wellcome Genome Campus Hinxton, Cambridgeshire, CB10 1SA. UK"
+      } ]
+    }, {
+      "accno" : "o3",
+      "type" : "Organization",
+      "attributes" : [ {
+        "name" : "Name",
+        "value" : "Wellcome Sanger Institute"
+      }, {
+        "name" : "Address",
+        "value" : "Wellcome Genome Campus Hinxton, Cambridgeshire, CB10 1SA. UK"
+      } ]
+    }, {
+      "accno" : "30429548",
+      "type" : "Publication",
+      "attributes" : [ {
+        "name" : "Title",
+        "value" : "Single-cell reconstruction of the early maternal-fetal interface in humans"
+      }, {
+        "name" : "Authors",
+        "value" : "Roser Vento-Tormo, Mirjana Efremova, Rachel A. Botting, Margherita Y. Turco, Miquel Vento-Tormo, Kerstin B. Meyer, Jong-Eun Park, Emily Stephenson, Krzysztof Pola?ski, Angela Goncalves, Lucy Gardner, Staffan Holmqvist, Johan Henriksson, Angela Zou, Andrew M. Sharkey, Ben Millar, Barbara Innes, Laura Wood, Anna Wilbrey-Clark, Rebecca P. Payne, Martin A. Ivarsson, Steve Lisgo, Andrew Filby, David H. Rowitch, Judith N. Bulmer, Gavin J. Wright, Michael J. T. Stubbington, Muzlifah Haniffa, Ashley Moffett & Sarah A. Teichmann"
+      }, {
+        "name" : "DOI",
+        "value" : "10.1038/s41586-018-0698-6"
+      }, {
+        "name" : "Status",
+        "value" : "published"
+      } ],
+      "links" : [ {
+        "url" : "10.1038/s41586-018-0698-6",
+        "attributes" : [ {
+          "name" : "Type",
+          "value" : "DOI"
+        } ]
+      } ]
+    }, {
+      "accno" : "s-samples-factors-E-MTAB-6701",
+      "type" : "Samples",
+      "attributes" : [ {
+        "name" : "Sample count",
+        "value" : "30"
+      }, {
+        "name" : "Experimental Designs",
+        "value" : "cell type comparison design",
+        "valqual" : [ {
+          "name" : "TermId",
+          "value" : "EFO:0001745"
+        } ]
+      }, {
+        "name" : "Experimental Factors",
+        "value" : "organism part",
+        "valqual" : [ {
+          "name" : "TermName",
+          "value" : "organism part"
+        } ]
+      }, {
+        "name" : "Experimental Factors",
+        "value" : "FACS marker",
+        "valqual" : [ {
+          "name" : "TermName",
+          "value" : "FACS marker"
+        } ]
+      } ],
+      "subsections" : [ {
+        "accno" : "exp_factor-E-MTAB-6701",
+        "type" : "Experimental Factors",
+        "attributes" : [ {
+          "name" : "Organism part",
+          "value" : "decidua"
+        }, {
+          "name" : "Organism part",
+          "value" : "blood"
+        }, {
+          "name" : "Organism part",
+          "value" : "placenta"
+        }, {
+          "name" : "Facs marker",
+          "value" : "PB"
+        }, {
+          "name" : "Facs marker",
+          "value" : "Epcam+"
+        }, {
+          "name" : "Facs marker",
+          "value" : "CD45+"
+        }, {
+          "name" : "Facs marker",
+          "value" : "all"
+        }, {
+          "name" : "Facs marker",
+          "value" : "HLAG+"
+        }, {
+          "name" : "Facs marker",
+          "value" : "CD45-"
+        } ],
+        "subsections" : [ [ {
+          "accno" : "factors_0",
+          "type" : "Factors Table",
+          "attributes" : [ {
+            "name" : "organism part",
+            "value" : "decidua"
+          }, {
+            "name" : "FACS marker",
+            "value" : "CD45+"
+          }, {
+            "name" : "No. of Samples",
+            "value" : "7",
+            "valqual" : [ {
+              "name" : "url",
+              "value" : "https://www.ebi.ac.uk/ena/browser/view/ERS2657608,ERS2657610,ERS2657612,ERS2657621,ERS2657624,ERS2657629,ERS2657637"
+            } ]
+          } ]
+        }, {
+          "accno" : "factors_1",
+          "type" : "Factors Table",
+          "attributes" : [ {
+            "name" : "organism part",
+            "value" : "decidua"
+          }, {
+            "name" : "FACS marker",
+            "value" : "CD45-"
+          }, {
+            "name" : "No. of Samples",
+            "value" : "7",
+            "valqual" : [ {
+              "name" : "url",
+              "value" : "https://www.ebi.ac.uk/ena/browser/view/ERS2657611,ERS2657613,ERS2657614,ERS2657622,ERS2657625,ERS2657630,ERS2657638"
+            } ]
+          } ]
+        }, {
+          "accno" : "factors_2",
+          "type" : "Factors Table",
+          "attributes" : [ {
+            "name" : "organism part",
+            "value" : "blood"
+          }, {
+            "name" : "FACS marker",
+            "value" : "PB"
+          }, {
+            "name" : "No. of Samples",
+            "value" : "5",
+            "valqual" : [ {
+              "name" : "url",
+              "value" : "https://www.ebi.ac.uk/ena/browser/view/ERS2657618,ERS2657619,ERS2657620,ERS2657627,ERS2657628"
+            } ]
+          } ]
+        }, {
+          "accno" : "factors_3",
+          "type" : "Factors Table",
+          "attributes" : [ {
+            "name" : "organism part",
+            "value" : "placenta"
+          }, {
+            "name" : "FACS marker",
+            "value" : "all"
+          }, {
+            "name" : "No. of Samples",
+            "value" : "6",
+            "valqual" : [ {
+              "name" : "url",
+              "value" : "https://www.ebi.ac.uk/ena/browser/view/ERS2657623,ERS2657626,ERS2657631,ERS2657632,ERS2657635,ERS2657640"
+            } ]
+          } ]
+        }, {
+          "accno" : "factors_4",
+          "type" : "Factors Table",
+          "attributes" : [ {
+            "name" : "organism part",
+            "value" : "placenta"
+          }, {
+            "name" : "FACS marker",
+            "value" : "Epcam+"
+          }, {
+            "name" : "No. of Samples",
+            "value" : "3",
+            "valqual" : [ {
+              "name" : "url",
+              "value" : "https://www.ebi.ac.uk/ena/browser/view/ERS2657633,ERS2657636,ERS2657642"
+            } ]
+          } ]
+        }, {
+          "accno" : "factors_5",
+          "type" : "Factors Table",
+          "attributes" : [ {
+            "name" : "organism part",
+            "value" : "decidua"
+          }, {
+            "name" : "FACS marker",
+            "value" : "HLAG+"
+          }, {
+            "name" : "No. of Samples",
+            "value" : "1",
+            "valqual" : [ {
+              "name" : "url",
+              "value" : "https://www.ebi.ac.uk/ena/browser/view/ERS2657639"
+            } ]
+          } ]
+        }, {
+          "accno" : "factors_6",
+          "type" : "Factors Table",
+          "attributes" : [ {
+            "name" : "organism part",
+            "value" : "placenta"
+          }, {
+            "name" : "FACS marker",
+            "value" : "HLAG+"
+          }, {
+            "name" : "No. of Samples",
+            "value" : "1",
+            "valqual" : [ {
+              "name" : "url",
+              "value" : "https://www.ebi.ac.uk/ena/browser/view/ERS2657641"
+            } ]
+          } ]
+        } ] ]
+      }, {
+        "accno" : "source_chars-E-MTAB-6701",
+        "type" : "Source Characteristics",
+        "attributes" : [ {
+          "name" : "Organism",
+          "value" : "Homo sapiens"
+        }, {
+          "name" : "Sex",
+          "value" : "female"
+        }, {
+          "name" : "Developmental stage",
+          "value" : "adult"
+        }, {
+          "name" : "Disease",
+          "value" : "normal"
+        }, {
+          "name" : "Clinical information",
+          "value" : "6 to 12 weeks gestation"
+        }, {
+          "name" : "Individual",
+          "value" : "D10"
+        }, {
+          "name" : "Individual",
+          "value" : "D9"
+        }, {
+          "name" : "Individual",
+          "value" : "D6"
+        }, {
+          "name" : "Individual",
+          "value" : "D8"
+        }, {
+          "name" : "Individual",
+          "value" : "D11"
+        }, {
+          "name" : "Individual",
+          "value" : "D7"
+        }, {
+          "name" : "Individual",
+          "value" : "D12"
+        }, {
+          "name" : "Organism part",
+          "value" : "decidua"
+        }, {
+          "name" : "Organism part",
+          "value" : "blood"
+        }, {
+          "name" : "Organism part",
+          "value" : "placenta"
+        }, {
+          "name" : "Facs marker",
+          "value" : "PB"
+        }, {
+          "name" : "Facs marker",
+          "value" : "Epcam+"
+        }, {
+          "name" : "Facs marker",
+          "value" : "CD45+"
+        }, {
+          "name" : "Facs marker",
+          "value" : "all"
+        }, {
+          "name" : "Facs marker",
+          "value" : "HLAG+"
+        }, {
+          "name" : "Facs marker",
+          "value" : "CD45-"
+        }, {
+          "name" : "Run",
+          "value" : "FCA7167219"
+        }, {
+          "name" : "Run",
+          "value" : "FCA7167221"
+        }, {
+          "name" : "Run",
+          "value" : "FCA7167222"
+        }, {
+          "name" : "Run",
+          "value" : "... 27 other values"
+        } ],
+        "subsections" : [ [ {
+          "accno" : "source_0",
+          "type" : "Characteristics Table",
+          "attributes" : [ {
+            "name" : "individual",
+            "value" : "D6"
+          }, {
+            "name" : "organism part",
+            "value" : "decidua"
+          }, {
+            "name" : "FACS marker",
+            "value" : "CD45+"
+          }, {
+            "name" : "No. of Samples",
+            "value" : "2",
+            "valqual" : [ {
+              "name" : "url",
+              "value" : "https://www.ebi.ac.uk/ena/browser/view/ERS2657608,ERS2657612"
+            } ]
+          } ]
+        }, {
+          "accno" : "source_1",
+          "type" : "Characteristics Table",
+          "attributes" : [ {
+            "name" : "individual",
+            "value" : "D7"
+          }, {
+            "name" : "organism part",
+            "value" : "decidua"
+          }, {
+            "name" : "FACS marker",
+            "value" : "CD45+"
+          }, {
+            "name" : "No. of Samples",
+            "value" : "1",
+            "valqual" : [ {
+              "name" : "url",
+              "value" : "https://www.ebi.ac.uk/ena/browser/view/ERS2657610"
+            } ]
+          } ]
+        }, {
+          "accno" : "source_2",
+          "type" : "Characteristics Table",
+          "attributes" : [ {
+            "name" : "individual",
+            "value" : "D7"
+          }, {
+            "name" : "organism part",
+            "value" : "decidua"
+          }, {
+            "name" : "FACS marker",
+            "value" : "CD45-"
+          }, {
+            "name" : "No. of Samples",
+            "value" : "2",
+            "valqual" : [ {
+              "name" : "url",
+              "value" : "https://www.ebi.ac.uk/ena/browser/view/ERS2657611,ERS2657614"
+            } ]
+          } ]
+        }, {
+          "accno" : "source_3",
+          "type" : "Characteristics Table",
+          "attributes" : [ {
+            "name" : "individual",
+            "value" : "D6"
+          }, {
+            "name" : "organism part",
+            "value" : "decidua"
+          }, {
+            "name" : "FACS marker",
+            "value" : "CD45-"
+          }, {
+            "name" : "No. of Samples",
+            "value" : "1",
+            "valqual" : [ {
+              "name" : "url",
+              "value" : "https://www.ebi.ac.uk/ena/browser/view/ERS2657613"
+            } ]
+          } ]
+        }, {
+          "accno" : "source_4",
+          "type" : "Characteristics Table",
+          "attributes" : [ {
+            "name" : "individual",
+            "value" : "D7"
+          }, {
+            "name" : "organism part",
+            "value" : "blood"
+          }, {
+            "name" : "FACS marker",
+            "value" : "PB"
+          }, {
+            "name" : "No. of Samples",
+            "value" : "1",
+            "valqual" : [ {
+              "name" : "url",
+              "value" : "https://www.ebi.ac.uk/ena/browser/view/ERS2657618"
+            } ]
+          } ]
+        }, {
+          "accno" : "source_5",
+          "type" : "Characteristics Table",
+          "attributes" : [ {
+            "name" : "individual",
+            "value" : "D6"
+          }, {
+            "name" : "organism part",
+            "value" : "blood"
+          }, {
+            "name" : "FACS marker",
+            "value" : "PB"
+          }, {
+            "name" : "No. of Samples",
+            "value" : "2",
+            "valqual" : [ {
+              "name" : "url",
+              "value" : "https://www.ebi.ac.uk/ena/browser/view/ERS2657619-ERS2657620"
+            } ]
+          } ]
+        }, {
+          "accno" : "source_6",
+          "type" : "Characteristics Table",
+          "attributes" : [ {
+            "name" : "individual",
+            "value" : "D8"
+          }, {
+            "name" : "organism part",
+            "value" : "decidua"
+          }, {
+            "name" : "FACS marker",
+            "value" : "CD45+"
+          }, {
+            "name" : "No. of Samples",
+            "value" : "1",
+            "valqual" : [ {
+              "name" : "url",
+              "value" : "https://www.ebi.ac.uk/ena/browser/view/ERS2657621"
+            } ]
+          } ]
+        }, {
+          "accno" : "source_7",
+          "type" : "Characteristics Table",
+          "attributes" : [ {
+            "name" : "individual",
+            "value" : "D8"
+          }, {
+            "name" : "organism part",
+            "value" : "decidua"
+          }, {
+            "name" : "FACS marker",
+            "value" : "CD45-"
+          }, {
+            "name" : "No. of Samples",
+            "value" : "1",
+            "valqual" : [ {
+              "name" : "url",
+              "value" : "https://www.ebi.ac.uk/ena/browser/view/ERS2657622"
+            } ]
+          } ]
+        }, {
+          "accno" : "source_8",
+          "type" : "Characteristics Table",
+          "attributes" : [ {
+            "name" : "individual",
+            "value" : "D8"
+          }, {
+            "name" : "organism part",
+            "value" : "placenta"
+          }, {
+            "name" : "FACS marker",
+            "value" : "all"
+          }, {
+            "name" : "No. of Samples",
+            "value" : "1",
+            "valqual" : [ {
+              "name" : "url",
+              "value" : "https://www.ebi.ac.uk/ena/browser/view/ERS2657623"
+            } ]
+          } ]
+        }, {
+          "accno" : "source_9",
+          "type" : "Characteristics Table",
+          "attributes" : [ {
+            "name" : "individual",
+            "value" : "D9"
+          }, {
+            "name" : "organism part",
+            "value" : "decidua"
+          }, {
+            "name" : "FACS marker",
+            "value" : "CD45+"
+          }, {
+            "name" : "No. of Samples",
+            "value" : "1",
+            "valqual" : [ {
+              "name" : "url",
+              "value" : "https://www.ebi.ac.uk/ena/browser/view/ERS2657624"
+            } ]
+          } ]
+        }, {
+          "accno" : "source_10",
+          "type" : "Characteristics Table",
+          "attributes" : [ {
+            "name" : "individual",
+            "value" : "D9"
+          }, {
+            "name" : "organism part",
+            "value" : "decidua"
+          }, {
+            "name" : "FACS marker",
+            "value" : "CD45-"
+          }, {
+            "name" : "No. of Samples",
+            "value" : "1",
+            "valqual" : [ {
+              "name" : "url",
+              "value" : "https://www.ebi.ac.uk/ena/browser/view/ERS2657625"
+            } ]
+          } ]
+        }, {
+          "accno" : "source_11",
+          "type" : "Characteristics Table",
+          "attributes" : [ {
+            "name" : "individual",
+            "value" : "D9"
+          }, {
+            "name" : "organism part",
+            "value" : "placenta"
+          }, {
+            "name" : "FACS marker",
+            "value" : "all"
+          }, {
+            "name" : "No. of Samples",
+            "value" : "1",
+            "valqual" : [ {
+              "name" : "url",
+              "value" : "https://www.ebi.ac.uk/ena/browser/view/ERS2657626"
+            } ]
+          } ]
+        }, {
+          "accno" : "source_12",
+          "type" : "Characteristics Table",
+          "attributes" : [ {
+            "name" : "individual",
+            "value" : "D9"
+          }, {
+            "name" : "organism part",
+            "value" : "blood"
+          }, {
+            "name" : "FACS marker",
+            "value" : "PB"
+          }, {
+            "name" : "No. of Samples",
+            "value" : "1",
+            "valqual" : [ {
+              "name" : "url",
+              "value" : "https://www.ebi.ac.uk/ena/browser/view/ERS2657627"
+            } ]
+          } ]
+        }, {
+          "accno" : "source_13",
+          "type" : "Characteristics Table",
+          "attributes" : [ {
+            "name" : "individual",
+            "value" : "D8"
+          }, {
+            "name" : "organism part",
+            "value" : "blood"
+          }, {
+            "name" : "FACS marker",
+            "value" : "PB"
+          }, {
+            "name" : "No. of Samples",
+            "value" : "1",
+            "valqual" : [ {
+              "name" : "url",
+              "value" : "https://www.ebi.ac.uk/ena/browser/view/ERS2657628"
+            } ]
+          } ]
+        }, {
+          "accno" : "source_14",
+          "type" : "Characteristics Table",
+          "attributes" : [ {
+            "name" : "individual",
+            "value" : "D10"
+          }, {
+            "name" : "organism part",
+            "value" : "decidua"
+          }, {
+            "name" : "FACS marker",
+            "value" : "CD45+"
+          }, {
+            "name" : "No. of Samples",
+            "value" : "1",
+            "valqual" : [ {
+              "name" : "url",
+              "value" : "https://www.ebi.ac.uk/ena/browser/view/ERS2657629"
+            } ]
+          } ]
+        }, {
+          "accno" : "source_15",
+          "type" : "Characteristics Table",
+          "attributes" : [ {
+            "name" : "individual",
+            "value" : "D10"
+          }, {
+            "name" : "organism part",
+            "value" : "decidua"
+          }, {
+            "name" : "FACS marker",
+            "value" : "CD45-"
+          }, {
+            "name" : "No. of Samples",
+            "value" : "1",
+            "valqual" : [ {
+              "name" : "url",
+              "value" : "https://www.ebi.ac.uk/ena/browser/view/ERS2657630"
+            } ]
+          } ]
+        }, {
+          "accno" : "source_16",
+          "type" : "Characteristics Table",
+          "attributes" : [ {
+            "name" : "individual",
+            "value" : "D10"
+          }, {
+            "name" : "organism part",
+            "value" : "placenta"
+          }, {
+            "name" : "FACS marker",
+            "value" : "all"
+          }, {
+            "name" : "No. of Samples",
+            "value" : "2",
+            "valqual" : [ {
+              "name" : "url",
+              "value" : "https://www.ebi.ac.uk/ena/browser/view/ERS2657631-ERS2657632"
+            } ]
+          } ]
+        }, {
+          "accno" : "source_17",
+          "type" : "Characteristics Table",
+          "attributes" : [ {
+            "name" : "individual",
+            "value" : "D10"
+          }, {
+            "name" : "organism part",
+            "value" : "placenta"
+          }, {
+            "name" : "FACS marker",
+            "value" : "Epcam+"
+          }, {
+            "name" : "No. of Samples",
+            "value" : "1",
+            "valqual" : [ {
+              "name" : "url",
+              "value" : "https://www.ebi.ac.uk/ena/browser/view/ERS2657633"
+            } ]
+          } ]
+        }, {
+          "accno" : "source_18",
+          "type" : "Characteristics Table",
+          "attributes" : [ {
+            "name" : "individual",
+            "value" : "D11"
+          }, {
+            "name" : "organism part",
+            "value" : "placenta"
+          }, {
+            "name" : "FACS marker",
+            "value" : "all"
+          }, {
+            "name" : "No. of Samples",
+            "value" : "1",
+            "valqual" : [ {
+              "name" : "url",
+              "value" : "https://www.ebi.ac.uk/ena/browser/view/ERS2657635"
+            } ]
+          } ]
+        }, {
+          "accno" : "source_19",
+          "type" : "Characteristics Table",
+          "attributes" : [ {
+            "name" : "individual",
+            "value" : "D11"
+          }, {
+            "name" : "organism part",
+            "value" : "placenta"
+          }, {
+            "name" : "FACS marker",
+            "value" : "Epcam+"
+          }, {
+            "name" : "No. of Samples",
+            "value" : "1",
+            "valqual" : [ {
+              "name" : "url",
+              "value" : "https://www.ebi.ac.uk/ena/browser/view/ERS2657636"
+            } ]
+          } ]
+        }, {
+          "accno" : "source_20",
+          "type" : "Characteristics Table",
+          "attributes" : [ {
+            "name" : "individual",
+            "value" : "D12"
+          }, {
+            "name" : "organism part",
+            "value" : "decidua"
+          }, {
+            "name" : "FACS marker",
+            "value" : "CD45+"
+          }, {
+            "name" : "No. of Samples",
+            "value" : "1",
+            "valqual" : [ {
+              "name" : "url",
+              "value" : "https://www.ebi.ac.uk/ena/browser/view/ERS2657637"
+            } ]
+          } ]
+        }, {
+          "accno" : "source_21",
+          "type" : "Characteristics Table",
+          "attributes" : [ {
+            "name" : "individual",
+            "value" : "D12"
+          }, {
+            "name" : "organism part",
+            "value" : "decidua"
+          }, {
+            "name" : "FACS marker",
+            "value" : "CD45-"
+          }, {
+            "name" : "No. of Samples",
+            "value" : "1",
+            "valqual" : [ {
+              "name" : "url",
+              "value" : "https://www.ebi.ac.uk/ena/browser/view/ERS2657638"
+            } ]
+          } ]
+        }, {
+          "accno" : "source_22",
+          "type" : "Characteristics Table",
+          "attributes" : [ {
+            "name" : "individual",
+            "value" : "D12"
+          }, {
+            "name" : "organism part",
+            "value" : "decidua"
+          }, {
+            "name" : "FACS marker",
+            "value" : "HLAG+"
+          }, {
+            "name" : "No. of Samples",
+            "value" : "1",
+            "valqual" : [ {
+              "name" : "url",
+              "value" : "https://www.ebi.ac.uk/ena/browser/view/ERS2657639"
+            } ]
+          } ]
+        }, {
+          "accno" : "source_23",
+          "type" : "Characteristics Table",
+          "attributes" : [ {
+            "name" : "individual",
+            "value" : "D12"
+          }, {
+            "name" : "organism part",
+            "value" : "placenta"
+          }, {
+            "name" : "FACS marker",
+            "value" : "all"
+          }, {
+            "name" : "No. of Samples",
+            "value" : "1",
+            "valqual" : [ {
+              "name" : "url",
+              "value" : "https://www.ebi.ac.uk/ena/browser/view/ERS2657640"
+            } ]
+          } ]
+        }, {
+          "accno" : "source_24",
+          "type" : "Characteristics Table",
+          "attributes" : [ {
+            "name" : "individual",
+            "value" : "D12"
+          }, {
+            "name" : "organism part",
+            "value" : "placenta"
+          }, {
+            "name" : "FACS marker",
+            "value" : "HLAG+"
+          }, {
+            "name" : "No. of Samples",
+            "value" : "1",
+            "valqual" : [ {
+              "name" : "url",
+              "value" : "https://www.ebi.ac.uk/ena/browser/view/ERS2657641"
+            } ]
+          } ]
+        }, {
+          "accno" : "source_25",
+          "type" : "Characteristics Table",
+          "attributes" : [ {
+            "name" : "individual",
+            "value" : "D12"
+          }, {
+            "name" : "organism part",
+            "value" : "placenta"
+          }, {
+            "name" : "FACS marker",
+            "value" : "Epcam+"
+          }, {
+            "name" : "No. of Samples",
+            "value" : "1",
+            "valqual" : [ {
+              "name" : "url",
+              "value" : "https://www.ebi.ac.uk/ena/browser/view/ERS2657642"
+            } ]
+          } ]
+        } ] ]
+      } ]
+    }, {
+      "accno" : "s-assays-data-E-MTAB-6701",
+      "type" : "Assays and Data",
+      "attributes" : [ {
+        "name" : "Assay count",
+        "value" : "30"
+      }, {
+        "name" : "Technology",
+        "value" : "Sequencing assay"
+      }, {
+        "name" : "Assay by Molecule",
+        "value" : "RNA assay"
+      } ],
+      "subsections" : [ {
+        "accno" : "processed-data",
+        "type" : "Processed Data",
+        "files" : [ [ {
+          "path" : "meta_10x.txt",
+          "size" : 3011006,
+          "attributes" : [ {
+            "name" : "Description",
+            "value" : "Processed Data"
+          } ],
+          "type" : "file"
+        }, {
+          "path" : "raw_data_10x.txt",
+          "size" : 4126746157,
+          "attributes" : [ {
+            "name" : "Description",
+            "value" : "Processed Data"
+          } ],
+          "type" : "file"
+        } ] ]
+      }, {
+        "accno" : "mt-E-MTAB-6701",
+        "type" : "MAGE-TAB Files",
+        "files" : [ [ {
+          "path" : "E-MTAB-6701.idf.txt",
+          "size" : 7401,
+          "attributes" : [ {
+            "name" : "Type",
+            "value" : "IDF File"
+          }, {
+            "name" : "Format",
+            "value" : "tab-delimited text"
+          }, {
+            "name" : "Description",
+            "value" : "Investigation Design Format (IDF)"
+          } ],
+          "type" : "file"
+        }, {
+          "path" : "E-MTAB-6701.sdrf.txt",
+          "size" : 36760,
+          "attributes" : [ {
+            "name" : "Type",
+            "value" : "SDRF File"
+          }, {
+            "name" : "Format",
+            "value" : "tab-delimited text"
+          }, {
+            "name" : "Description",
+            "value" : "Sample and Data Relationship Format (SDRF)"
+          } ],
+          "type" : "file"
+        } ] ]
+      } ]
+    }, {
+      "accno" : "score-E-MTAB-6701",
+      "type" : "MINSEQE Score",
+      "attributes" : [ {
+        "name" : "Exp. Design",
+        "value" : "*"
+      }, {
+        "name" : "Variables",
+        "value" : "*"
+      }, {
+        "name" : "Protocols",
+        "value" : "*"
+      }, {
+        "name" : "Processed",
+        "value" : "*"
+      }, {
+        "name" : "Raw",
+        "value" : "*"
+      } ]
+    } ]
+  },
+  "type" : "submission"
+}

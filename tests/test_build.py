@@ -1,5 +1,5 @@
 from aeneid import anchises
-from aeneid.build import build_workbook
+from aeneid.workbook.build import build_workbook
 
 
 def test_build_returns_unsaved(tmp_path, data_dir, settings):

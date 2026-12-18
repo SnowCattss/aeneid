@@ -15,8 +15,8 @@ import logging
 import re
 import urllib.error
 
-from .ena import FASTQ_FIELDS, get_fastq_links
-from .net import EUTILS_URL, download_text
+from .sources.ena import FASTQ_FIELDS, get_fastq_links
+from .sources.net import EUTILS_URL, download_text
 from .studies import GEO, kind_of, tsv_path, write_messages
 
 log= logging.getLogger(__name__)
