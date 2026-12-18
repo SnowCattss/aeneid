@@ -15,6 +15,7 @@ import logging
 import re
 import urllib.error
 
+from .ena import FASTQ_FIELDS, get_fastq_links
 from .net import EUTILS_URL, download_text
 from .studies import GEO, kind_of, tsv_path, write_messages
 
@@ -24,10 +25,6 @@ log= logging.getLogger(__name__)
 
 GEO_URL= "https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi"
 RUNINFO_URL= "https://trace.ncbi.nlm.nih.gov/Traces/sra-db-be/runinfo"
-ENA_URL= "https://www.ebi.ac.uk/ena/portal/api/filereport"
-FASTQ_FIELDS= ("fastq_ftp", "fastq_aspera", "fastq_md5")
-ENA_FIELDS= ",".join(("run_accession",) + FASTQ_FIELDS)
-
 
 # ---------- Main Functions ----------
 
@@ -281,27 +278,3 @@ def read_runinfo(text):
     rows= list(csv.DictReader(io.StringIO(text)))
     
     return [row for row in rows if row.get("Run") and row.get("Run") != "Run"]
-
-def get_fastq_links(runs):
-    """{SRR: {fastq_ftp, fastq_aspera, fastq_md5}} from ENA.
-    One request per SRA study, then one per run only for runs still missing"""    
-    links= {}
-    
-    for study in sorted({run.get("SRAStudy", "") for run in runs} - {""}):
-        add_ena_links(links,study)
-
-    for run in runs:
-        if run["Run"] not in links:
-            add_ena_links(links, run["Run"])
-    
-    return links
-
-def add_ena_links(links, accession):
-    """Ask ENA for the FASTQ links of a study or run and add them to links"""
-    try:
-        text= download_text(ENA_URL, {"accession": accession, "result": "read_run", "format": "tsv", "fields": ENA_FIELDS})
-    except (OSError, RuntimeError) as error:
-        log.info(f"  no ENA links for {accession} ({error})")
-        return
-    for row in csv.DictReader(io.StringIO(text), delimiter= "\t"):
-        links[row.get("run_accession") or accession]= row
