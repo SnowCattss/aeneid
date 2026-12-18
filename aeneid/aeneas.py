@@ -15,8 +15,8 @@ import logging
 import re
 import urllib.error
 
-from .gse import tsv_path, write_messages
 from .net import EUTILS_URL, download_text
+from .studies import GEO, kind_of, tsv_path, write_messages
 
 log= logging.getLogger(__name__)
 
@@ -46,6 +46,9 @@ def pull_studies(gses, out_dir):
         log.info(f"\n[{number}/{len(queue)}] {gse}")
 
         try:
+            if kind_of(gse) != GEO:
+                raise RuntimeError(f"fetching {kind_of(gse)} studies isn't supported yet")
+                
             series= get_series(gse)
             parts= subseries_of(series)
 

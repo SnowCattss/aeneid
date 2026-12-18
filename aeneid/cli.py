@@ -10,11 +10,10 @@ from pathlib import Path
 from . import __version__, anchises, sibyl
 from .aeneas import pull_studies
 from .build import build_workbook
-from .gse import GEO_LINK, gse_list
 from .names import CellosaurusUnavailable
 from .net import CertificateError, configure
-from .reader import GSE_IN_NAME
 from .settings import load_settings
+from .studies import GEO_LINK, STUDY_IN_NAME, study_list
 
 # ---------- Constants ----------
 
@@ -50,7 +49,7 @@ def main():
 
 def make_parser():
     """Every command and option"""
-    parser= argparse.ArgumentParser( 
+    parser= argparse.ArgumentParser(
         prog= "aeneid", add_help=False,
         description= "Collect GEO/SRA run metadata and build one Excel workbook.")
     parser.add_argument("-h", "--help", action="help", help="show this help")
@@ -58,22 +57,26 @@ def make_parser():
 
     # dest= "command" stores which subcommand was used in args.command
     commands= parser.add_subparsers( dest= "command", required= True)
-    
+
     # Options every subcommand has
     common= argparse.ArgumentParser(add_help= False)
     common.add_argument("-h", "--help", action= "help", help= "Show this help page")
-    common.add_argument("--settings", default= "settings.yaml", metavar= "FILE", 
+    common.add_argument("--settings", default= "settings.yaml", metavar= "FILE",
                         help= "settings file (defaults: settings.yaml)")
 
-    fetch= commands.add_parser("fetch", parents= [common], add_help=False, help= "download metadata for GEO studies, no workbook")
-    fetch.add_argument("gse", nargs= "*", help= "gse numbers, e.g. GSE######")
-    fetch.add_argument("--gse-file", help= "text file of GSE numbers (new lines, spaces, commas or semicolons)")
+    fetch= commands.add_parser("fetch", parents= [common], add_help=False, help= "download metadata for studies, no workbook")
+    fetch.add_argument("studies", nargs= "*", metavar= "STUDY",
+                       help= "study numbers: GSE123456 (or just 123456), E-MTAB-1234, E-GEAD-123, SRP/ERP/DRP123456")
+    # --gse-file still works, for lists and scripts made before 0.4.0
+    fetch.add_argument("--study-file", "--gse-file", dest= "study_file", metavar= "FILE",
+                       help= "text file of study numbers (new lines, spaces, commas or semicolons)")
     fetch.add_argument("--out", metavar="FOLDER", default= None, help= "folder to save the .tsv files in (default: tsv_dir in settings)")
 
     build= commands.add_parser("build", parents= [common], add_help=False, help= "read the .tsv folder, update the workbook")
-    build.add_argument("--fetch", default= [], metavar="GSE", nargs= "*", help= "download first, then update workbook.")
-    build.add_argument("--gse-file", metavar="FILE", help= "text file of GSE numbers to download and add")
-    build.add_argument("--redo", nargs="+", default= [], metavar= "GSE", help= "remove given studies from the workbook and add them again (replaces any edits in their rows)")
+    build.add_argument("--fetch", default= [], metavar="STUDY", nargs= "*", help= "download first, then update workbook.")
+    build.add_argument("--study-file", "--gse-file", dest= "study_file", metavar="FILE",
+                       help= "text file of study numbers to download and add")
+    build.add_argument("--redo", nargs="+", default= [], metavar= "STUDY", help= "remove given studies from the workbook and add them again (replaces any edits in their rows)")
     build.add_argument("--tsv-dir", metavar= "FOLDER", help= "folder with the .tsv files (default: tsv_dir in settings)")
     build.add_argument("--workbook", metavar= "FILE", help= "workbook to write (default: workbook in settings)")
     build.add_argument("-v", "--verbose", action= "store_true", help= "list every run marked NEEDS REVIEW and every run left out")
@@ -96,20 +99,20 @@ def make_parser():
 
 def run_fetch(args, settings):
     """ Download every study into the --out folder"""
-    gses= gse_list(args.gse, args.gse_file)
+    studies= study_list(args.studies, args.study_file)
 
-    if not gses:
-        sys.exit("Give at least one GSE number, or --gse-file. See: aeneid fetch --help")
+    if not studies:
+        sys.exit("Give at least one study number, or --study-file. See: aeneid fetch --help")
 
     out_dir= Path(args.out or settings["tsv_dir"])
-    print(f"Downloading {len(gses)} studies into {out_dir}")
-    pull_studies(gses, out_dir)
+    print(f"Downloading {len(studies)} studies into {out_dir}")
+    pull_studies(studies, out_dir)
 
 def run_build(args, settings):
     """Update the workbook, save, say what changed"""
     workbook_path= Path(args.workbook or settings["workbook"])
-    wanted= gse_list(args.fetch, args.gse_file)
-    redo= gse_list(args.redo)
+    wanted= study_list(args.fetch, args.study_file)
+    redo= study_list(args.redo)
     result= build_workbook(args.tsv_dir or settings["tsv_dir"], workbook_path, settings, wanted, redo)
 
     if not result.changed:
@@ -153,9 +156,9 @@ def run_search(args, settings):
     print(f"Table (with why each check study needs a look): {table}")
 
     if sure:
-        print(f"\nTo add the sure ones:  aeneid build --gse-file {sure_list}")
+        print(f"\nTo add the sure ones:  aeneid build --study-file {sure_list}")
     if check:
-        print(f"Once checked:          aeneid build --gse-file {check_list}")
+        print(f"Once checked:          aeneid build --study-file {check_list}")
 
 
 # ---------- Helper Functions ----------
@@ -200,7 +203,7 @@ def candidates_or_ask(criteria, settings, refresh):
         return sibyl.find_candidates(criteria, SEARCH_CACHE, None, refresh)
 
 def already_pulled(tsv_dir):
-    """GSE numbers that already have a .tsv in tsv_dir"""
+    """ Study numbers that already have a .tsv in tsv_dir"""
     folder= Path(tsv_dir)
 
     if not folder.is_dir():
@@ -209,7 +212,7 @@ def already_pulled(tsv_dir):
     pulled= set()
 
     for path in folder.glob("*.tsv"):
-        match= GSE_IN_NAME.search(path.name)
+        match= STUDY_IN_NAME.search(path.name)
 
         if match:
             pulled.add(match.group(0).upper())

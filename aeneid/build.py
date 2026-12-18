@@ -4,7 +4,7 @@ from pathlib import Path
 
 from . import anchises, extract, reader
 from .aeneas import pull_studies
-from .gse import tsv_path, write_messages
+from .studies import tsv_path, write_messages
 
 log= logging.getLogger(__name__)
 
@@ -66,8 +66,8 @@ def build_workbook(tsv_dir, workbook_path, settings, wanted= (), redo=()):
         raise FileNotFoundError(f"Folder not found: {tsv_dir}; set tsv_dir in settings or use --tsv-dir")
 
     only= set(wanted) | set(redo) or None
-    studies, notes= reader.read_tsv_folder(tsv_dir, skip_gses= done, only_gses= only)
-
+    studies, notes= reader.read_tsv_folder(tsv_dir, skip_studies= done, only_studies= only)
+    
     for number, (gse, runs) in enumerate(sorted(studies.items()), start= 1):
         count= f"[{number}/{len(studies)}] {gse}"
         rows, left_out= extract.build_overview_rows(gse, runs, settings)
