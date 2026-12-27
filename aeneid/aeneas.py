@@ -27,14 +27,17 @@ from .sources.ena import (
     runs_by_accession,
     search_runs,
 )
-from .studies import ARRAYEXPRESS, GEA, GEO, kind_of, tsv_path, write_messages
+from .studies import (
+    ARRAYEXPRESS,
+    DBGAP_PREFIX,
+    GEA,
+    GEO,
+    kind_of,
+    tsv_path,
+    write_messages,
+)
 
 log= logging.getLogger(__name__)
-
-# ---------- Constants ----------
-
-# A study_alias like phs000159 is a dbGaP study: its reads need an approved application
-DBGAP_PREFIX= "phs"
 
 # ---------- Main Functions ----------
 
@@ -159,7 +162,6 @@ def gea_rows(study):
 def archive_rows(study):
     """An archive study's runs (SRP, ERP, OR DRP). With no write-up, the archive study's own title is used"""
     runs= search_runs(f'secondary_study_accession="{study}"')
-    title= runs[0]
     title= runs[0]["study_title"] if runs else ""
     return archive_run_rows(runs, title, "")
  

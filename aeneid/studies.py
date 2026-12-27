@@ -30,6 +30,9 @@ STUDY_PATTERNS= {
 # A study number anywhere in a file name: GSE123_complete_metadata.tsv, E-MTAB-12595_complete_metadata.tsv
 STUDY_IN_NAME= re.compile("|".join(STUDY_PATTERNS.values()), re.IGNORECASE)
 
+# A study_alias like phs000159  is a dbGaP, its reads need an approved application
+DBGAP_PREFIX= "phs"
+
 # Runs and archive studies (SRR, ERR, DRR, SRP, ERP, DRP) all have pages here
 ENA_LINK= "https://www.ebi.ac.uk/ena/browser/view/{}"
 
