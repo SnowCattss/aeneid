@@ -4,13 +4,17 @@ import sys
 import openpyxl
 import pytest
 
-from aeneid import anchises, build, cli
+from aeneid import cli
+from aeneid.workbook import anchises, build
 
 
 @pytest.fixture
 def project(tmp_path, data_dir, monkeypatch):
-    """A temporary folder with a copy of the test .tsv files, set as the current folder"""
+    """A temporary folder with a copy of the test .tsv files and a settings.yaml for human ATAC-seq,
+    set as the current folder"""
     shutil.copytree(data_dir, tmp_path / "tsvs")
+    (tmp_path / "settings.yaml").write_text("assays: [ATAC-seq]\norganisms: [Homo sapiens]\n"
+                                            "synonyms:\n  assay:\n    ATAC-seq: [ATAC, ATACseq, Omni-ATAC]\n", encoding= "utf-8")
     monkeypatch.chdir(tmp_path)
     return tmp_path
 
@@ -21,7 +25,7 @@ def run(monkeypatch, *words):
     cli.main()
 
 
-def gses_in(path):
+def studies_in(path):
     sheet= openpyxl.load_workbook(path)[anchises.STUDIES]
     return [row[0] for row in sheet.iter_rows(min_row= 2, values_only= True)]
 
@@ -32,16 +36,40 @@ BUILD= ["build", "--tsv-dir", "tsvs", "--workbook", "out.xlsx", "--no-links"]
 def test_build_no_list(project, monkeypatch):
     # No given build adds all studies in the folder
     run(monkeypatch, *BUILD)
-    assert sorted(gses_in(project / "out.xlsx")) == ["GSE146469", "GSE149106", "GSE190721"]
+    assert sorted(studies_in(project / "out.xlsx")) == ["GSE146469", "GSE149106", "GSE190721"]
 
 
 def test_build_list(project, monkeypatch):
-    # If given list, should only add those, leaves out others
+    # If given list, should only add those, leaves out others. --gse-file still works too
     (project / "list.txt").write_text("GSE149106\n", encoding= "utf-8")
 
-    run(monkeypatch, *BUILD, "--gse-file", "list.txt")
+    run(monkeypatch, *BUILD, "--study-file", "list.txt")
+    assert studies_in(project / "out.xlsx") == ["GSE149106"]
 
-    assert gses_in(project / "out.xlsx") == ["GSE149106"]
+    run(monkeypatch, *BUILD, "--workbook", "out2.xlsx", "--gse-file", "list.txt")
+    assert studies_in(project / "out2.xlsx") == ["GSE149106"]
+
+
+def test_build_any_study(project, monkeypatch):
+    # A study from outside GEO is fetched and built like a GSE
+    downloaded= []
+
+    def fake_pull(studies, folder):
+        downloaded.extend(studies)
+        (folder / "DRP1_complete_metadata.tsv").write_text(
+            "SRR\tBioSample\tLibraryStrategy\torganism\tcell_line\ttitle\tSRAStudy\n"
+            "DRR1\tSAMD1\tATAC-seq\tHomo sapiens\tLTED\tLTED-NC\tDRP1\n"
+            "DRR2\tSAMD1\tATAC-seq\tHomo sapiens\tLTED\tLTED-NC\tDRP1\n", encoding= "utf-8")
+        return list(studies)
+
+    monkeypatch.setattr(build, "pull_studies", fake_pull)
+    run(monkeypatch, *BUILD, "--fetch", "drp1")
+
+    sheet= openpyxl.load_workbook(project / "out.xlsx")[anchises.STUDIES]
+    row= dict(zip([cell.value for cell in sheet[1]], [cell.value for cell in sheet[2]]))
+
+    assert downloaded == ["DRP1"]
+    assert (row["Study"], row["Source"], row["Cell line(s)"], row["Samples"], row["Runs (SRR)"]) == ("DRP1", "Archive", "LTED", 1, 2)
 
 
 def test_build_missing(project, monkeypatch):
@@ -73,12 +101,12 @@ def test_verbose_lists_runs_to_check(project, monkeypatch, capsys):
     assert "check SRR11587960 (WT+NAG-1): Cell_line, Treatment, Time" in capsys.readouterr().out
 
 
-def test_bad_gse(project, monkeypatch):
-    # Bad gse number stops with message
+def test_bad_study(project, monkeypatch):
+    # Bad study number stops with message
     with pytest.raises(SystemExit) as stop:
         run(monkeypatch, "fetch", "GSX1")
 
-    assert "'GSX1' isn't a GSE number" in str(stop.value)
+    assert "'GSX1' isn't a study number" in str(stop.value)
 
 
 def test_fetch_nothing(project, monkeypatch):
@@ -86,7 +114,7 @@ def test_fetch_nothing(project, monkeypatch):
     with pytest.raises(SystemExit) as stop:
         run(monkeypatch, "fetch")
 
-    assert "Give at least one GSE number" in str(stop.value)
+    assert "Give at least one study number" in str(stop.value)
 
 
 def test_missing_list_message(project, monkeypatch):
@@ -103,7 +131,7 @@ def test_no_runs(project, monkeypatch):
 
     run(monkeypatch, *BUILD)
 
-    assert "GSE5" not in gses_in(project / "out.xlsx")
+    assert "GSE5" not in studies_in(project / "out.xlsx")
     notes= (project / "tsvs" / "message.txt").read_text(encoding= "utf-8")
     assert "GSE5: not added, no runs kept (1 assay Hi-C)" in notes
 
@@ -121,7 +149,7 @@ def test_subseries_pulled(project, monkeypatch):
     run(monkeypatch, *BUILD, "--fetch", "GSE999")
 
     assert asked == ["GSE999"]
-    assert gses_in(project / "out.xlsx") == ["GSE149106"]
+    assert studies_in(project / "out.xlsx") == ["GSE149106"]
 
 def test_checked_rows_are_not_counted(project, monkeypatch):
     run(monkeypatch, *BUILD, "--fetch", "GSE149106")
@@ -142,8 +170,8 @@ def test_version(monkeypatch, capsys):
 
 def test_messages_reach_terminal(project, monkeypatch, capsys):
     # Messages logged by the other modules still print when aeneid runs
-    run(monkeypatch, *BUILD)
-    assert "No settings.yaml found, using the default settings" in capsys.readouterr().out
+    run(monkeypatch, *BUILD, "--settings", "nope.yaml")
+    assert "No nope.yaml found, using the default settings" in capsys.readouterr().out
 
 def test_broken_settings_message(project, monkeypatch):
     # A broken settings file stops with a message, not a traceback

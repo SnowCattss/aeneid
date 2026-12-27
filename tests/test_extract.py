@@ -1,7 +1,8 @@
 import pytest
 
-from aeneid.extract import (
+from aeneid.workbook.extract import (
     assay_from_text,
+    assay_matches,
     build_overview_rows,
     find_time,
     genotype_from_title,
@@ -16,7 +17,7 @@ from aeneid.extract import (
     treatment_from_title,
     why_left_out,
 )
-from aeneid.reader import read_tsv_folder
+from aeneid.workbook.reader import read_tsv_folder
 
 
 def make_run(srr, title, **fields):
@@ -350,13 +351,14 @@ def test_cell_type_is_flagged(settings):
 
 def test_study_gse149106(settings, data_dir):
     """WT and D816V mast cells, with and without NAG: 4 conditions, 2 replicates each"""
-    studies, _= read_tsv_folder(data_dir, only_gses= {"GSE149106"})
+    studies, _= read_tsv_folder(data_dir, only_studies= {"GSE149106"})
     runs= studies["GSE149106"]
     rows, left_out= build_overview_rows("GSE149106", runs, settings)
     summary= study_summary("GSE149106", runs, rows, left_out)
 
     assert summary["Conditions"] == 4
-    assert summary["Samples (GSM)"] == 8
+    assert summary["Samples"] == 8
+    assert summary["Source"] == "GEO"
     assert summary["Runs (SRR)"] == 8
     assert summary["Library layout"] == "Paired"
     assert summary["Left out"] == ""
@@ -368,7 +370,7 @@ def test_study_gse149106(settings, data_dir):
 
 def test_study_left_out_text(settings, data_dir):
     """GSE146469 has 2 ATAC runs; the rest are other assays"""
-    studies, _= read_tsv_folder(data_dir, only_gses= {"GSE146469"})
+    studies, _= read_tsv_folder(data_dir, only_studies= {"GSE146469"})
     runs= studies["GSE146469"]
     rows, left_out= build_overview_rows("GSE146469", runs, settings)
     summary= study_summary("GSE146469", runs, rows, left_out)
@@ -378,12 +380,12 @@ def test_study_left_out_text(settings, data_dir):
 
 
 def test_study_counts_are_numbers(settings, data_dir):
-    studies, _= read_tsv_folder(data_dir, only_gses= {"GSE149106"})
+    studies, _= read_tsv_folder(data_dir, only_studies= {"GSE149106"})
     runs= studies["GSE149106"]
     rows, left_out= build_overview_rows("GSE149106", runs, settings)
     summary= study_summary("GSE149106", runs, rows, left_out)
 
-    for column in ("Conditions", "Samples (GSM)", "Runs (SRR)"):
+    for column in ("Conditions", "Samples", "Runs (SRR)"):
         assert isinstance(summary[column], int)
 
 # ---------- leftout counted ----------
@@ -406,3 +408,59 @@ def test_other_labelled_atac_kept_and_flagged(settings):
     assert left_out == {}
     assert "library strategy: OTHER, sample text says ATAC-seq" in rows[0]["Others"]
     assert "Others" in rows[0]["Review"]
+
+# ---------- assay names and single cell ----------
+
+@pytest.mark.parametrize("strategy, expected", [
+    ("ATAC-seq", True), ("ATAC_SEQ", True), ("atac-seq", True),   # GEA writes ATAC_SEQ
+    ("RNA-Seq", False),
+])
+def test_assay_matches(settings, strategy, expected):
+    assert assay_matches(strategy, settings) == expected
+
+
+def test_no_assays_keeps_every_one(settings):
+    settings["assays"]= []
+    assert assay_matches("Hi-C", settings)
+
+
+def test_single_cell_left_out(settings):
+    run= make_run("SRR1", "x", LibrarySource= "GENOMIC SINGLE CELL")
+    assert why_left_out(run, settings) == "single cell"
+
+
+def test_single_cell_kept_and_flagged(settings):
+    settings["single_cell"]= True
+    run= make_run("SRR1", "x", LibrarySource= "GENOMIC SINGLE CELL")
+    row= row_for(settings, run)[0]
+
+    assert "library source: GENOMIC SINGLE CELL" in row["Others"]
+    assert "Others" in row["Review"]
+
+
+def test_single_cell_word_in_title_flagged(settings):
+    # Kept: the archive says bulk, but a person should look
+    row= row_for(settings, make_run("SRR1", "PBMC_scATAC_rep1"))[0]
+
+    assert "may be single cell (title says scatac)" in row["Others"]
+
+
+# ---------- studies outside GEO ----------
+
+def test_samples_counted_by_biosample(settings):
+    # Two runs of one BioSample are one sample; GEO studies count GSMs instead
+    runs= [make_run("DRR1", "a", BioSample= "SAMD1", GSM= ""), make_run("DRR2", "b", BioSample= "SAMD1", GSM= ""),
+           make_run("DRR3", "c", BioSample= "SAMD2", GSM= "")]
+    rows, left_out= build_overview_rows("DRP1", runs, settings)
+    summary= study_summary("DRP1", runs, rows, left_out)
+
+    assert (summary["Source"], summary["Samples"], summary["Runs (SRR)"]) == ("Archive", 2, 3)
+
+
+def test_biosample_cell_line(settings):
+    # BioSample's harmonized cell_line is read like GEO's cell.line
+    run= make_run("DRR1", "LTED-NC", **{"cell.line": "", "cell_line": "LTED"})
+    row= row_for(settings, run)[0]
+
+    assert row["Cell_line"] == "LTED"
+    assert "Cell_line" not in row["Review"]

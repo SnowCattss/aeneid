@@ -48,8 +48,8 @@ DEFAULTS= {
     "synonyms": {},
     "search_limit": 20000,
     # Runs, not studies: human ATAC-seq is about 130,000 runs, human RNA-seq is millions
-    "run_search_liimit": 200000,
-}
+    "run_search_limit": 200000,
+    }
 
 # ---------- Main Functions ----------
 

@@ -1,4 +1,4 @@
-from aeneid import anchises
+from aeneid.workbook import anchises
 from aeneid.workbook.build import build_workbook
 
 

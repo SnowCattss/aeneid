@@ -25,7 +25,7 @@ def test_setting_win(tmp_path):
     settings= load_settings(write(tmp_path, "organisms: [Homo sapiens]"))
 
     assert settings["organisms"] == ["Homo sapiens"]
-    assert settings["assays"]== ["ATAC-seq"]
+    assert settings["assays"]== DEFAULTS["assays"]
 
 def test_field_merged(tmp_path):
     # fields are merged not replaced
@@ -61,12 +61,18 @@ def test_one_word_list(tmp_path):
 
     assert settings["assays"] == ["ATAC-seq"]
 
-def test_example_matches_defaults():
-    # settings.example.yaml lists every setting, with the same values as DEFAULTS
+def test_example_lists_every_setting():
+    # settings.example.yaml has every setting (its assays and organisms can be the lab's own)
     example= Path(__file__).parent.parent / "settings.example.yaml"
     values= yaml.safe_load(example.read_text(encoding= "utf-8"))
 
-    assert values== DEFAULTS
+    assert set(values)== set(DEFAULTS)
+
+def test_tables_merged(tmp_path):
+    # Adding one search category keeps the built-in ones
+    settings= load_settings(write(tmp_path, "search_categories:\n  disease: {names_from: synonyms}\n"))
+
+    assert {"cell_line", "assay", "disease"} <= set(settings["search_categories"])
 
 def test_broken_file(tmp_path):
     # A settings file YAML can't read stops with the file's name

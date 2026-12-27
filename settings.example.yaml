@@ -102,3 +102,6 @@ synonyms:
 
 # A net bigger than this many studies stops and asks first
 search_limit: 20000
+
+# The run search counts runs, not studies. It asks before downloading more than this
+run_search_limit: 200000
