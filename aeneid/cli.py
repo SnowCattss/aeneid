@@ -8,6 +8,7 @@ from pathlib import Path
 
 from . import __version__
 from .aeneas import pull_studies
+from .messages import PACKAGE
 from .search import sibyl
 from .settings import load_settings
 from .sources.net import CertificateError, configure
@@ -174,10 +175,11 @@ def setup_logging(verbose= False):
     """Messages from the other modules print as plain lines; -v adds details"""
     handler= logging.StreamHandler(sys.stdout)
     handler.setFormatter(logging.Formatter("%(message)s"))
+    handler.setLevel(logging.DEBUG if verbose else logging.INFO)
 
-    package= logging.getLogger("aeneid")
-    package.handlers= [handler]     # replaced each run, so nothing prints twice
-    package.setLevel(logging.DEBUG if verbose else logging.INFO)
+    package= logging.getLogger(PACKAGE)
+    package.handlers= [handler]         # replaced each run, so nothing prints twice
+    package.setLevel(logging.DEBUG)     # let everything through; each handler picks what it shows
 
 def save_with_retry(workbook, path):
     """Save, asking to close the file and try again if it's open in Excel"""
