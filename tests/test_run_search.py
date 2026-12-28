@@ -4,6 +4,8 @@ ENA, GEA and GEO answer from made-up runs and summaries, so nothing is downloade
 import json
 import sys
 
+import pytest
+
 from aeneid import cli
 from aeneid.search import sibyl
 
@@ -101,3 +103,36 @@ def test_record_lists_every_query(tmp_path, monkeypatch):
 
     assert record.count("query:")== 5                      # 2 GEO nets, GEA, 2 run queries
     assert "1 studies match: 1 sure, 0 to check, 0 controlled access" in record
+
+def test_search_returns_what_it_wrote(tmp_path, monkeypatch, settings):
+    monkeypatch.chdir(tmp_path)
+    settings["tsv_dir"]= str(tmp_path / "tsvs")
+    fake_archives(monkeypatch, runs= [run("SRR1", "SRP1", "GSE1", cell_line= "THP-1")])
+    plan= {"cell_line": ["THP-1"], "assay": ["ATAC-seq"]}
+    found= sibyl.search(plan, settings, tmp_path / "out", lambda question: True, offline= True)
+
+    assert [result.study for result in found.new(sibyl.SURE)]== ["GSE1"]
+    assert found.table.exists() and found.record_file.exists()
+    assert found.sure_list.read_text().split()== ["GSE1"]
+
+def test_a_no_stops_the_search(tmp_path, monkeypatch, settings):
+    monkeypatch.chdir(tmp_path)
+    settings["run_search_limit"]= 1
+    fake_archives(monkeypatch, runs= [run("SRR1", "SRP1", "GSE1"), run("SRR2", "SRP1", "GSE1")])
+    asked= []
+
+    def say_no(question):
+        asked.append(question)
+        return False
+
+    with pytest.raises(sibyl.SearchStopped, match= "run_search_limit"):
+        sibyl.search({"assay": ["ATAC-seq"]}, settings, tmp_path / "out", say_no, offline= True)
+
+    assert asked== ["Download all 2 runs anyway (can take a long time)?"]
+
+def test_already_pulled(tmp_path):
+    for name in ("GSE1_complete_metadata.tsv", "e-mtab-5_complete_metadata.tsv", "notes.txt"):
+        (tmp_path / name).write_text("")
+
+    assert sibyl.already_pulled(tmp_path)== {"GSE1", "E-MTAB-5"}
+    assert sibyl.already_pulled(tmp_path / "missing")== set()

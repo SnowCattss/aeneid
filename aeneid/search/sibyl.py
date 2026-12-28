@@ -23,21 +23,29 @@ import datetime
 import hashlib
 import json
 import logging
+import math
 import re
 from dataclasses import dataclass, field
 from functools import lru_cache
 from pathlib import Path
- 
+
 from .. import __version__
 from ..sources import ena, gea
 from ..sources.net import EUTILS_URL, download_text
-from ..studies import ARRAYEXPRESS, DBGAP_PREFIX, GEO, STUDY_PATTERNS, kind_of
+from ..studies import (
+    ARRAYEXPRESS,
+    DBGAP_PREFIX,
+    GEO,
+    STUDY_IN_NAME,
+    STUDY_PATTERNS,
+    kind_of,
+)
 from ..workbook.extract import SINGLE_CELL_SOURCE
-from .names import MISSPELLING, get_names, normalize
+from .names import MISSPELLING, CellosaurusUnavailable, get_names, normalize
 
 log= logging.getLogger(__name__)
 
-# -------- Constants --------
+# ----------      Constants   -----------
 
 ESEARCH_URL= EUTILS_URL + "esearch.fcgi"
 ESUMMARY_URL= EUTILS_URL + "esummary.fcgi"
@@ -49,6 +57,9 @@ BATCH= 500
 SERIES_ONLY= "gse[ETYP]"
 
 FILTERS_ONLY= "filters"
+
+# Where a search saves GEO's, ENA's, and GEA's answers and Cellosaurus names. Used to run without redownloading
+SEARCH_CACHE= "search_cache"
 
 # How sure a study is: sure ones can be pulled straight away, check ones need verfied
 # Controlled-access studies are listed in the table but never in the lists
@@ -74,7 +85,7 @@ RUN_TEXT_FIELDS= ("cell_line", "cell_type", "sample_title", "experiment_title", 
 # Which search found a study, as the results table says it
 FOUND_GEO, FOUND_LABEL, FOUND_OTHER= "GEO", "runs labelled", "runs labelled OTHER"
 
-# -------- Classes --------
+# ----------      Classes     -----------
 
 class TooManyStudies(Exception):
     """A net is bigger than search_limit. caller asks first"""
@@ -87,6 +98,23 @@ class TooManyRuns(Exception):
     def __init__(self, label, count, limit):
         super().__init__(f"The run serach for {label} matches {count} runs, more than run_search_limit ({limit})")
         self.count= count
+
+class SearchStopped(RuntimeError):
+    """A question was answered no. The message says what to change"""
+
+@dataclass
+class Search:
+    """What one search found and the files it wrote"""
+    results: list
+    pulled: set
+    table: Path
+    sure_list: Path
+    check_list: Path
+    record_file: Path
+
+    def new(self, confidence):
+        """The results with this confidence that have no tsv yet"""
+        return [result for result in self.results if result.confidence == confidence and result.study not in self.pulled]
 
 @dataclass
 class Criterion:
@@ -125,7 +153,38 @@ class Candidate:
     reasons: list= field(default_factory= list)
     matched: dict= field(default_factory= dict)
 
-# ---------- Main Functions ----------
+# ----------  Main Functions  -----------
+
+def search(plan, settings, out_dir, ask, refresh = False, offline = False, cache_dir= SEARCH_CACHE):
+    """Search GEO and run archives, sort what they find into sure and check, and write the table,
+    the two lists, and the record into out_dir. ask(question) answers the questions on the way with
+    True or False; a False stops the search with SearchStopped.
+
+    Example: search({"cell_line": ["THP-1"], "assay": ["ATAC-seq"]}, settings, "search_results", ask).table
+             -> search_results/search_thp1_atacseq.tsv
+    """
+    criteria= criteria_or_ask(plan, settings, cache_dir, offline, ask)
+
+    if not criteria:
+        raise ValueError("Nothing to search for. Fill in serach in settings or give a category and values")
+
+    log.info("Searching GEO for:")
+
+    for criterion in criteria:
+        kind= "net" if criterion.net else f"filter on [{criterion.ncbi_field}]"
+        log.info(f"  {criterion.category}: {' or '.join(criterion.values)} ({len(criterion.names)} names, {kind})")
+
+    # Each database asked and what it answered, for search_<name>_record.txt
+    record = []
+    candidates= candidates_or_ask(criteria, settings, cache_dir, refresh, record, ask)
+    run_studies= runs_or_ask(criteria, settings, cache_dir, refresh, record, ask)
+    results= sort_candidates(merge_runs(candidates, run_studies, criteria), criteria)
+    pulled= already_pulled(settings["tsv_dir"])
+    name= search_name(criteria)
+    table, sure_list, check_list= write_results(results, out_dir, name, pulled)
+    record_file= write_record(out_dir, name, criteria, record, results, pulled)
+
+    return Search(results, pulled, table, sure_list, check_list, record_file)
 
 def make_criteria(search, settings, cache_dir, offline= False):
     """One Criterion for each category in search that has values"""
@@ -397,7 +456,67 @@ def search_name(criteria):
     return "_".join(normalize(value) for criterion in criteria for value in criterion.values)[:60] or "all"
 
 
-# ---------- Helper Functions ----------
+# ---------- Helper Functions -----------
+
+def criteria_or_ask(plan, settings, cache_dir, offline, ask):
+    """The search's criteria. If Cellosaurus can't be reached, ask whether to go on without it"""
+    try:
+        return make_criteria(plan, settings, cache_dir, offline)
+    except CellosaurusUnavailable as error:
+        fallback= "its answer saved earlier" if error.cached else "only synonyms from settings and spelling variants"
+        log.warning(str(error))
+
+        if not ask(f"Go on with {fallback}?"):
+            raise SearchStopped("Stopped. Try again later, or search offline")
+
+        return make_criteria(plan, settings, cache_dir, offline= True)
+
+def candidates_or_ask(criteria, settings, cache_dir, refresh, record, ask):
+    """Every study the nets find. If a net is bigger than search_limit, ask before downloading"""
+    try:
+        return find_candidates(criteria, cache_dir, settings["search_limit"], refresh, record)
+    except TooManyStudies as error:
+        log.warning(str(error))
+        requests= math.ceil(error.count / BATCH)
+
+        if not ask(f"Download all {error.count} summaries anyway ({requests} requests)?"):
+            raise SearchStopped("Stopped. Narrow the search, or raise search_limit in settings")
+
+        record.clear()
+        return find_candidates(criteria, cache_dir, None, refresh, record)
+
+def runs_or_ask(criteria, settings, cache_dir, refresh, record, ask):
+    """Every study the run search finds. If a query matches more runs than run_search_limit, ask before downloading"""
+    kept= len(record)
+
+    try:
+        return find_run_studies(criteria, settings, cache_dir, settings["run_search_limit"], refresh, record)
+    except TooManyRuns as error:
+        log.warning(str(error))
+
+        if not ask(f"Download all {error.count} runs anyway (can take a long time)?"):
+            raise SearchStopped("Stopped. Narrow the search, or raise run_search_limit in settings")
+
+        del record[kept:]
+        return find_run_studies(criteria, settings, cache_dir, None, refresh, record)
+
+def already_pulled(tsv_dir):
+    """Study numbers that already have a .tsv in tsv_dir.
+    """
+    folder= Path(tsv_dir)
+
+    if not folder.is_dir():
+        return set()
+
+    pulled= set()
+
+    for path in folder.glob("*.tsv"):
+        match= STUDY_IN_NAME.search(path.name)
+
+        if match:
+            pulled.add(match.group(0).upper())
+
+    return pulled
 
 def cached_search(query, cache_dir, category, limit, refresh= False):
     """{query, date, docsums}: every summary GEO has for the query. Saved per query; used again unless refresh"""

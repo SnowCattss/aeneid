@@ -2,7 +2,6 @@
 
 import argparse
 import logging
-import math
 import sys
 import webbrowser
 from pathlib import Path
@@ -10,21 +9,18 @@ from pathlib import Path
 from . import __version__
 from .aeneas import pull_studies
 from .search import sibyl
-from .search.names import CellosaurusUnavailable
 from .settings import load_settings
 from .sources.net import CertificateError, configure
-from .studies import STUDY_IN_NAME, link_for, study_list
+from .studies import link_for, study_list
 from .workbook import anchises
 from .workbook.build import build_workbook
 
-# ---------- Constants ----------
+# ----------    Constants     ----------
 
-# Where search saves GEO's answers and Cellosaurus names, so a search can run again without downloading
-SEARCH_CACHE= "search_cache"
 # Where search writes its table and lists, unless --out says otherwise
 SEARCH_RESULTS= "search_results"
 
-# ---------- Main Functions ----------
+# ----------  Main Functions  ----------
 
 
 def main():
@@ -133,45 +129,26 @@ def run_build(args, settings):
         offer_to_open(list(result.added))
 
 def run_search(args, settings):
-    """Search GEO and the run archives, sort what it finds into sure and check, write the table, and the two lists, and the record"""
+    """Search with settings' search: and any --find, then say what was found and what to run next"""
     plan= search_plan(settings["search"], args.find)
-    criteria= criteria_or_ask(plan, settings, args.offline)
+    found= sibyl.search(plan, settings, args.out, ask, args.refresh, args.offline)
 
-    if not criteria:
-        sys.exit("Nothing to search for. Fill in search: in settings, or use --find. See: aeneid search --help")
-
-    print("Searching GEO for:")
-
-    for criterion in criteria:
-        kind= "net" if criterion.net else f"filter on [{criterion.ncbi_field}]"
-        print(f"  {criterion.category}: {' or '.join(criterion.values)} ({len(criterion.names)} names, {kind})")
-
-    # Every database asked and what it answered, for search_<name>_record.txt
-    record= []
-    candidates= candidates_or_ask(criteria, settings, args.refresh, record)
-    run_studies= runs_or_ask(criteria, settings, args.refresh, record)
-    results= sibyl.sort_candidates(sibyl.merge_runs(candidates, run_studies, criteria), criteria)
-    pulled= already_pulled(settings["tsv_dir"])
-    name= sibyl.search_name(criteria)
-    table, sure_list, check_list= sibyl.write_results(results, args.out, name, pulled)
-    record_file= sibyl.write_record(args.out, name, criteria, record, results, pulled)
-
-    sure= [result for result in results if result.confidence== sibyl.SURE and result.study not in pulled]
-    check= [result for result in results if result.confidence== sibyl.CHECK and result.study not in pulled]
-    controlled= [result for result in results if result.confidence== sibyl.CONTROLLED]
-    print(f"\n{len(results)} studies match: {len(sure)} sure and {len(check)} to check are new, "
-          f"{sum(1 for result in results if result.study in pulled)} are already in {settings['tsv_dir']}")
+    sure= found.new(sibyl.SURE)
+    check= found.new(sibyl.CHECK)
+    controlled= [result for result in found.results if result.confidence== sibyl.CONTROLLED]
+    print(f"\n{len(found.results)} studies match: {len(sure)} sure and {len(check)} to check are new, "
+          f"{sum(1 for result in found.results if result.study in found.pulled)} are already in {settings['tsv_dir']}")
 
     if controlled:
         print(f"{len(controlled)} are controlled access (dbGaP): in the table, not in the lists")
 
-    print(f"Table (with why each check study needs a look): {table}")
-    print(f"Record of the search (date, queries, counts): {record_file}")
+    print(f"Table (with why each check study needs a look): {found.table}")
+    print(f"Record of the search (date, queries, counts): {found.record_file}")
 
     if sure:
-        print(f"\nTo add the sure ones:  aeneid build --study-file {sure_list}")
+        print(f"\nTo add the sure ones:  aeneid build --study-file {found.sure_list}")
     if check:
-        print(f"Once checked:          aeneid build --study-file {check_list}")
+        print(f"Once checked:          aeneid build --study-file {found.check_list}")
 
 
 # ---------- Helper Functions ----------
@@ -188,65 +165,6 @@ def search_plan(search, finds):
             plan.pop(category, None)
 
     return plan
-
-def criteria_or_ask(plan, settings, offline):
-    """The search's criteria. If Cellosaurus can't be reached, ask whether to go on without it"""
-    try:
-        return sibyl.make_criteria(plan, settings, SEARCH_CACHE, offline)
-    except CellosaurusUnavailable as error:
-        fallback= "its answer saved earlier" if error.cached else "only synonyms from settings and spelling variants"
-        print(error)
-
-        if not ask(f"Go on with {fallback}?"):
-            sys.exit("Stopped. Try again later, or use --offline")
-
-        return sibyl.make_criteria(plan, settings, SEARCH_CACHE, offline= True)
-
-def candidates_or_ask(criteria, settings, refresh, record):
-    """Every study the nets find. If a net is bigger than search_limit, ask before downloading it"""
-    try:
-        return sibyl.find_candidates(criteria, SEARCH_CACHE, settings["search_limit"], refresh, record)
-    except sibyl.TooManyStudies as error:
-        print(error)
-        requests= math.ceil(error.count / sibyl.BATCH)
-
-        if not ask(f"Download all {error.count} summaries anyway ({requests} requests)?"):
-            sys.exit("Stopped. Narrow the search, or raise search_limit in settings")
-
-        record.clear()
-        return sibyl.find_candidates(criteria, SEARCH_CACHE, None, refresh, record)
-
-def runs_or_ask(criteria, settings, refresh, record):
-    """Every study the run search finds. If a query matches more runs than run_search_limit, ask before downloading"""
-    kept= len(record)
-
-    try:
-        return sibyl.find_run_studies(criteria, settings, SEARCH_CACHE, settings["run_search_limit"], refresh, record)
-    except sibyl.TooManyRuns as error:
-        print(error)
-
-        if not ask(f"Download all {error.count} runs anyway (can take a long time)?"):
-            sys.exit("Stopped. Narrow the search, or raise run_search_limit in settings")
-
-        del record[kept:]
-        return sibyl.find_run_studies(criteria, settings, SEARCH_CACHE, None, refresh, record)
-
-def already_pulled(tsv_dir):
-    """ Study numbers that already have a .tsv in tsv_dir"""
-    folder= Path(tsv_dir)
-
-    if not folder.is_dir():
-        return set()
-
-    pulled= set()
-
-    for path in folder.glob("*.tsv"):
-        match= STUDY_IN_NAME.search(path.name)
-
-        if match:
-            pulled.add(match.group(0).upper())
-
-    return pulled
 
 def ask(question):
     """True if the answer is y"""
