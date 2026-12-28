@@ -3,14 +3,16 @@
 import logging
 import socket
 import ssl
+import threading
 import time
 import urllib.error
 import urllib.parse
 import urllib.request
+from contextlib import contextmanager
 
 log= logging.getLogger(__name__)
 
-# ---------- Constants ----------
+# ----------      Constants   -----------
 
 EUTILS_URL= "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/"
 
@@ -21,17 +23,39 @@ PAUSE_WITH_KEY= 0.12
 # Filled by configure() from settings. Only sent to E-utilities
 NCBI= {"api_key": "", "email": ""}
 
-# ---------- Classes ----------
+# The Stop check of the job running in each thread, set by stop_when()
+STOP= threading.local()
+
+# ----------      Classes     -----------
 
 class CertificateError(Exception):
     """Python can't check the server's certificate. Every download would fail, so the run stops"""
 
-# ---------- Main Functions ----------
+class Stopped(Exception):
+    """Stop was pressed. Raised before the next download, so no file is left half-written.
+    Not an OSError or RuntimeError, so nothing that catches a failed download catches this"""
+
+# ----------  Main Functions  -----------
 
 def configure(settings):
     """Use the NCBI API key and email from settings for every E-utilities request"""
     NCBI["api_key"]= settings.get("ncbi_api_key") or ""
     NCBI["email"]= settings.get("ncbi_email") or ""
+
+@contextmanager
+def stop_when(should_stop):
+    """Inside the with block, every download in this thread first asks should_stop() and
+    raises Stopped if it says True.
+
+    Example: with stop_when(lambda: job.stop_pressed):
+                 pull_studies(["GSE211976"], out_dir)
+    """
+    STOP.check= should_stop
+
+    try:
+        yield
+    finally:
+        STOP.check= None
 
 def download_text(url, params, tries= 3):
     """Download a page as text, busy servers, dropped, and timesouts are retries"""
@@ -45,6 +69,7 @@ def download_text(url, params, tries= 3):
     problem= ""
 
     for attempt in range(1, tries + 1):
+        check_stop()
         time.sleep(pause())
 
         try:
@@ -73,7 +98,7 @@ def download_text(url, params, tries= 3):
 
     raise RuntimeError(f"gave up after {tries} tries, {problem}: {shown_url}")
 
-# ---------- Helper Functions ----------
+# ---------- Helper Functions -----------
 
 def ncbi_params():
     """What NCBI asks tools to send with each E-utilities request. Empty settings are left out"""
@@ -90,3 +115,10 @@ def server_says(error):
     said= " ".join(error.read().decode("utf-8", errors= "replace").split())[:300]
 
     return "" if not said or said.startswith("<") else f": {said}"
+
+def check_stop():
+    """Raise Stopped if the job running in this thread was asked to stop"""
+    should_stop= getattr(STOP, "check", None)
+
+    if should_stop and should_stop():
+        raise Stopped("Stopped before the next download")

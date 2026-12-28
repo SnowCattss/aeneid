@@ -1,5 +1,9 @@
+import threading
+
 import pytest
 
+from aeneid import aeneas
+from aeneid.sources import net
 from aeneid.studies import (
     clean_study,
     kind_of,
@@ -9,6 +13,28 @@ from aeneid.studies import (
     write_messages,
 )
 
+
+class FakeResponse:
+    """What urlopen gives back: something with read(), used in a with block"""
+    def __init__(self, text):
+        self.text= text
+
+    def read(self):
+        return self.text.encode("utf-8")
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *details):
+        return False
+
+@pytest.fixture
+def fake_internet(monkeypatch):
+    """Every download answers 'ok' at once, with no pause; returns the list of requests made"""
+    asked= []
+    monkeypatch.setattr(net.time, "sleep", lambda seconds: None)
+    monkeypatch.setattr(net.urllib.request, "urlopen", lambda request, timeout: asked.append(request) or FakeResponse("ok"))
+    return asked
 
 @pytest.mark.parametrize("text, expected", [
     ("GSE172299", "GSE172299"),   # already clean
@@ -92,3 +118,47 @@ def test_no_messages(tmp_path):
     # No messages means no file
     assert write_messages(tmp_path, "build", []) is None
     assert not (tmp_path / "message.txt").exists()
+
+def test_stop_comes_before_the_next_download(fake_internet):
+    # The first download goes through; once Stop is pressed the next one never starts
+    pressed= []
+
+    with net.stop_when(lambda: bool(pressed)):
+        assert net.download_text("https://example.org/a", {})== "ok"
+        pressed.append(True)
+
+        with pytest.raises(net.Stopped):
+            net.download_text("https://example.org/b", {})
+
+    assert len(fake_internet)== 1
+
+def test_stop_check_ends_with_the_block(fake_internet):
+    with net.stop_when(lambda: True):
+        pass
+
+    assert net.download_text("https://example.org/a", {})== "ok"
+
+def test_stop_check_belongs_to_one_thread(fake_internet):
+    # A job pressing Stop doesn't stop downloads in another job's thread
+    answers= []
+    other= threading.Thread(target= lambda: answers.append(net.download_text("https://example.org/a", {})))
+
+    with net.stop_when(lambda: True):
+        other.start()
+        other.join()
+
+    assert answers== ["ok"]
+
+def test_stop_ends_the_list_but_keeps_failed_txt(monkeypatch, tmp_path):
+    # A Stop isn't one more failed study: it ends the list, and what failed before it is still written
+    def pull(study, out_dir, series= None):
+        if study== "SRP1":
+            raise RuntimeError("gave up after 3 tries")
+        raise net.Stopped("Stopped before the next download")
+
+    monkeypatch.setattr(aeneas, "pull_one", pull)
+
+    with pytest.raises(net.Stopped):
+        aeneas.pull_studies(["SRP1", "SRP2", "SRP3"], tmp_path)
+
+    assert (tmp_path / "failed.txt").read_text().split("\t")[0]== "SRP1"

@@ -39,7 +39,7 @@ from .studies import (
 
 log= logging.getLogger(__name__)
 
-# ---------- Main Functions ----------
+# ----------  Main Functions  -----------
 
 def pull_studies(studies, out_dir):
     """Pull every study in the list into out_dir and return the ones saved.
@@ -51,39 +51,42 @@ def pull_studies(studies, out_dir):
     failed= []
     messages= []
 
-    # A queue can grow while looping
-    for number, study in enumerate(queue, start= 1):
-        log.info(f"\n[{number}/{len(queue)}] {study}")
+    try:
+        # A queue can grow while looping
+        for number, study in enumerate(queue, start= 1):
+            log.info(f"\n[{number}/{len(queue)}] {study}")
 
-        try:
-            series= None
+            try:
+                series= None
 
-            if kind_of(study)== GEO:
-                series= geo.get_series(study)
-                parts= geo.subseries_of(series)
+                if kind_of(study)== GEO:
+                    series= geo.get_series(study)
+                    parts= geo.subseries_of(series)
 
-                if parts:
-                    new= [part for part in parts if part not in queue]
-                    queue.extend(new)
-                    messages.append(superseries_message(study, parts, new))
-                    log.info(f"   SuperSeries: pulling its SubSeries instead ({', '.join(parts)})")
-                    continue
-    
-            pull_one(study, out_dir, series)
-            ready.append(study)
-    
-        except (OSError, RuntimeError, csv.Error) as error:
-            log.info(f"    FAILED: {error}")
-            failed.append(f"{study}\t{error}")
+                    if parts:
+                        new= [part for part in parts if part not in queue]
+                        queue.extend(new)
+                        messages.append(superseries_message(study, parts, new))
+                        log.info(f"   SuperSeries: pulling its SubSeries instead ({', '.join(parts)})")
+                        continue
 
-    log.info(f"\nDone: {len(ready)} studies saved in {out_dir}")
+                pull_one(study, out_dir, series)
+                ready.append(study)
 
-    if failed:
-        (out_dir/ "failed.txt").write_text("\n".join(failed) + "\n", encoding= "utf-8")
-        log.info("Studies that failed are in failed.txt")
+            except (OSError, RuntimeError, csv.Error) as error:
+                log.info(f"    FAILED: {error}")
+                failed.append(f"{study}\t{error}")
 
-    if write_messages(out_dir, "fetch", messages):
-        log.info(f"Notes (not failures) are in {out_dir/ 'message.txt'}")
+    finally:
+        # Also when Stop is pressed partway: what failed so far, and the notes, are still written
+        log.info(f"\nDone: {len(ready)} studies saved in {out_dir}")
+
+        if failed:
+            (out_dir/ "failed.txt").write_text("\n".join(failed) + "\n", encoding= "utf-8")
+            log.info("Studies that failed are in failed.txt")
+
+        if write_messages(out_dir, "fetch", messages):
+            log.info(f"Notes (not failures) are in {out_dir/ 'message.txt'}")
 
     return ready
 
@@ -106,7 +109,7 @@ def pull_one(study, out_dir, series= None):
     log.info(f"    saved {out_file.name}")
     return len(rows)
 
-# ---------- Routes ----------
+# ----------      Routes      -----------
 
 def geo_rows(gse, series):
     """A GSE's runs from the SRA run table, each with tis GEO sample's fields"""
@@ -165,7 +168,7 @@ def archive_rows(study):
     title= runs[0]["study_title"] if runs else ""
     return archive_run_rows(runs, title, "")
  
-# ---------- Helper Functions ----------
+# ---------- Helper Functions -----------
 
 def archive_run_rows(runs, title, pubmed_id):
     """Rows for runs from ENA, with the SRA run table's column names and each sample's BioSample attributes. 
