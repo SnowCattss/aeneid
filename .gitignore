@@ -8,10 +8,10 @@ failed.txt
 backups/
 ~tmp_*
 gses.txt
-Archive
 .vscode/
 test.txt
 search_cache/
+aeneid/static/
 
 # Python
 __pycache__/

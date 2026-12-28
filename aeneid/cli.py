@@ -6,7 +6,7 @@ import sys
 import webbrowser
 from pathlib import Path
 
-from . import __version__
+from . import __version__, web
 from .aeneas import pull_studies
 from .messages import PACKAGE
 from .search import sibyl
@@ -39,6 +39,10 @@ def main():
             run_build(args, settings)
         elif args.command== "search":
             run_search(args, settings)
+        elif args.command== "search":
+            run_search(args, settings)
+        elif args.command== "ui":
+            web.serve(settings, args.settings, args.dev, not args.no_browser)
 
     except (ValueError, FileNotFoundError, CertificateError, RuntimeError) as error:
         sys.exit(str(error))
@@ -94,6 +98,11 @@ def make_parser():
     search.add_argument("--offline", action= "store_true",
                         help= "don't ask Cellosaurus; use its saved answer, synonyms and spelling variants")
 
+    ui= commands.add_parser("ui", parents= [common], add_help= False, help= "open the pages in your browser")
+    ui.add_argument("--dev", action= "store_true",
+                    help= "for working on the pages: they come from Vite (npm run dev in ui/), only the data from here")
+    ui.add_argument("--no-browser", action= "store_true", help= "start the server without opening the browser")
+    
     return parser
 
 def run_fetch(args, settings):

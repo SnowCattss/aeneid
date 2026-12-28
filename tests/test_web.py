@@ -1,0 +1,35 @@
+"""The pages' server: /api/status, the built pages, and a clear stop when they haven't been built"""
+
+import pytest
+from starlette.testclient import TestClient
+
+from aeneid import __version__, web
+from aeneid.cli import make_parser
+
+# ---------- Tests ----------
+
+def test_status_says_version_and_files(settings):
+    client= TestClient(web.make_app(settings, "settings.yaml"))
+    status= client.get("/api/status").json()
+
+    assert status["version"]== __version__
+    assert status["settings"]== "settings.yaml"
+    assert status["tsv_dir"]== str(settings["tsv_dir"])
+
+def test_built_pages_are_served(tmp_path, monkeypatch, settings):
+    (tmp_path / "index.html").write_text("<p>aeneid</p>", encoding= "utf-8")
+    monkeypatch.setattr(web, "STATIC", tmp_path)
+    client= TestClient(web.make_app(settings, "settings.yaml"))
+
+    assert client.get("/").text== "<p>aeneid</p>"
+
+def test_unbuilt_pages_stop_with_what_to_run(tmp_path, monkeypatch, settings):
+    monkeypatch.setattr(web, "STATIC", tmp_path / "static")
+
+    with pytest.raises(FileNotFoundError, match= "npm run build"):
+        web.serve(settings, "settings.yaml", open_browser= False)
+
+def test_ui_command_options():
+    args= make_parser().parse_args(["ui", "--dev", "--no-browser"])
+
+    assert (args.command, args.dev, args.no_browser)== ("ui", True, True)

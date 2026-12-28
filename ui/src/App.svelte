@@ -1,89 +1,150 @@
 <script>
-  import svelteLogo from './assets/svelte.svg'
-  import viteLogo from './assets/vite.svg'
-  import heroImg from './assets/hero.png'
-  import Counter from './lib/Counter.svelte'
+    // ---------- Pages ----------
+
+    // Each tab: its name, and the plain word under it
+    const pages= [
+        { name: "Sibyl", label: "search" },
+        { name: "Aeneas", label: "build" },
+        { name: "Anchises", label: "studies" },
+        { name: "Tabula", label: "settings" },
+    ]
+
+    // $state: when one of these changes, the parts of the page that use it are drawn again
+    let here= $state("Sibyl")
+    let server= $state(null)        // what /api/status answered
+    let problem= $state("")
+
+    // ---------- Server ----------
+
+    fetch("/api/status")
+        .then(answer => answer.json())
+        .then(status => server= status)
+        .catch(() => problem= "The server isn't answering. Is aeneid ui running?")
+
+    // ---------- Light / dark ----------
+
+    // Until the switch is used, the page follows the computer's setting
+    function flip() {
+        const root= document.documentElement
+        const dark= root.dataset.theme
+            ? root.dataset.theme== "dark"
+            : !matchMedia("(prefers-color-scheme: light)").matches
+        root.dataset.theme= dark ? "light" : "dark"
+    }
 </script>
 
-<section id="center">
-  <div class="hero">
-    <img src={heroImg} class="base" width="170" height="179" alt="" />
-    <img src={svelteLogo} class="framework" alt="Svelte logo" />
-    <img src={viteLogo} class="vite" alt="Vite logo" />
-  </div>
-  <div>
-    <h1>Get started</h1>
-    <p>Edit <code>src/App.svelte</code> and save to test <code>HMR</code></p>
-  </div>
-  <Counter />
-</section>
+<header class="top">
+    <div class="brand">AENEID</div>
 
-<div class="ticks"></div>
+    <nav>
+        {#each pages as page}
+            <button class:here={here== page.name} onclick={() => here= page.name}>
+                <span class="name">{page.name}</span>
+                <span class="label">{page.label}</span>
+            </button>
+        {/each}
+    </nav>
 
-<section id="next-steps">
-  <div id="docs">
-    <svg class="icon" role="presentation" aria-hidden="true">
-      <use href="/icons.svg#documentation-icon"></use>
-    </svg>
-    <h2>Documentation</h2>
-    <p>Your questions, answered</p>
-    <ul>
-      <li>
-        <a href="https://vite.dev/" target="_blank" rel="noreferrer">
-          <img class="logo" src={viteLogo} alt="" />
-          Explore Vite
-        </a>
-      </li>
-      <li>
-        <a href="https://svelte.dev/" target="_blank" rel="noreferrer">
-          <img class="button-icon" src={svelteLogo} alt="" />
-          Learn more
-        </a>
-      </li>
-    </ul>
-  </div>
-  <div id="social">
-    <svg class="icon" role="presentation" aria-hidden="true">
-      <use href="/icons.svg#social-icon"></use>
-    </svg>
-    <h2>Connect with us</h2>
-    <p>Join the Vite community</p>
-    <ul>
-      <li>
-        <a href="https://github.com/vitejs/vite" target="_blank" rel="noreferrer">
-          <svg class="button-icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#github-icon"></use>
-          </svg>
-          GitHub
-        </a>
-      </li>
-      <li>
-        <a href="https://chat.vite.dev/" target="_blank" rel="noreferrer">
-          <svg class="button-icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#discord-icon"></use>
-          </svg>
-          Discord
-        </a>
-      </li>
-      <li>
-        <a href="https://x.com/vite_js" target="_blank" rel="noreferrer">
-          <svg class="button-icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#x-icon"></use>
-          </svg>
-          X.com
-        </a>
-      </li>
-      <li>
-        <a href="https://bsky.app/profile/vite.dev" target="_blank" rel="noreferrer">
-          <svg class="button-icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#bluesky-icon"></use>
-          </svg>
-          Bluesky
-        </a>
-      </li>
-    </ul>
-  </div>
-</section>
+    <div class="status">
+        {#if server}
+            <span>v{server.version} · {server.settings}</span>
+        {:else if problem}
+            <span class="check">{problem}</span>
+        {:else}
+            <span class="label">connecting...</span>
+        {/if}
+        <button onclick={flip}>light / dark</button>
+    </div>
+</header>
 
-<div class="ticks"></div>
-<section id="spacer"></section>
+<main>
+    <section class="work">
+        <h1>{here}</h1>
+        <p class="note">Work in progress</p>
+    </section>
+
+    <aside class="side">
+        <h2>messages</h2>
+        <p class="note empty">Messages from a search or build show here.</p>
+    </aside>
+</main>
+
+<style>
+    /* ---------- Top bar: square tabs ---------- */
+
+    .top {
+        display: flex;
+        align-items: stretch;
+        border-bottom: 1px solid var(--rule);
+        background: var(--panel);
+    }
+
+    .brand {
+        font-family: var(--font-data);
+        font-weight: 500;
+        letter-spacing: 0.08em;
+        padding: 12px var(--gap);
+        border-right: 1px solid var(--rule);
+    }
+
+    nav { display: flex; }
+
+    /* The tabs are buttons, but square and flat, unlike the buttons on the pages */
+    nav button {
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        padding: 6px 20px;
+        border: none;
+        border-right: 1px solid var(--rule);
+        border-bottom: 2px solid transparent;
+        border-radius: 0;
+        background: none;
+        text-align: left;
+    }
+
+    nav button .label { line-height: 1.1; }
+    nav button.here { border-bottom-color: var(--signal); background: var(--raised); }
+    nav button.here .name { color: var(--signal); }
+
+    .name { font-family: var(--font-data); font-weight: 500; font-size: var(--size); }
+
+    .status {
+        margin-left: auto;
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        padding: 0 var(--gap);
+        font-family: var(--font-data);
+        font-size: var(--size-small);
+    }
+
+    /* ---------- Page and messages panel ---------- */
+
+    main {
+        display: grid;
+        grid-template-columns: 1fr 340px;
+        min-height: calc(100vh - 56px);
+    }
+
+    .work { padding: 24px; }
+
+    h1 { font-size: 20px; font-weight: 600; margin: 0 0 4px; }
+
+    .side {
+        border-left: 1px solid var(--rule);
+        background: var(--panel);
+    }
+
+    .side h2 {
+        font-family: var(--font-data);
+        font-size: var(--size-small);
+        font-weight: 500;
+        color: var(--dim);
+        margin: 0;
+        padding: 12px var(--gap);
+        border-bottom: 1px solid var(--rule);
+    }
+
+    .empty { padding: 10px var(--gap); margin: 0; }
+</style>

@@ -78,5 +78,40 @@ body {
     text-transform: lowercase;
 }
 
+/* A sentence of help or explanation */
+.note {
+    color: var(--dim);
+    font-size: var(--size-small);
+}
+
 .sure { color: var(--good); }
 .check { color: var(--warn); }
+
+/* ---------- Controls: the same on every page ---------- */
+
+button {
+    font-family: var(--font-data);
+    font-size: var(--size-small);
+    color: var(--text);
+    background: var(--raised);
+    border: 1px solid var(--rule);
+    border-radius: var(--radius);
+    padding: 4px 12px;
+    cursor: pointer;
+}
+
+button:hover { border-color: var(--dim); }
+
+/* The one button on a page that starts something */
+button.go { border-color: var(--signal); color: var(--signal); }
+
+input, select {
+    font-size: var(--size);
+    color: var(--text);
+    background: var(--bg);
+    border: 1px solid var(--rule);
+    border-radius: var(--radius);
+    padding: 7px 10px;
+}
+
+input:focus, select:focus { outline: none; border-color: var(--signal); }

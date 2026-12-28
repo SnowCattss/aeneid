@@ -136,3 +136,23 @@ def test_already_pulled(tmp_path):
 
     assert sibyl.already_pulled(tmp_path)== {"GSE1", "E-MTAB-5"}
     assert sibyl.already_pulled(tmp_path / "missing")== set()
+
+def test_summary_is_plain_data_that_matches_the_table(tmp_path, monkeypatch, settings):
+    monkeypatch.chdir(tmp_path)
+    settings["tsv_dir"]= str(tmp_path / "tsvs")
+    fake_archives(monkeypatch, runs= [run("SRR1", "SRP1", "GSE1", cell_line= "THP-1"),
+                                      run("SRR2", "SRP1", "GSE1", cell_line= "THP-1"),
+                                      run("SRR3", "SRP2", "SRP2", cell_line= "THP1 cells")])
+    plan= {"cell_line": ["THP-1"], "assay": ["ATAC-seq"]}
+    summary= sibyl.search(plan, settings, tmp_path / "out", lambda question: True, offline= True).summary()
+
+    assert json.loads(json.dumps(summary))== summary          # nothing JSON can't carry
+    assert summary["counts"]["studies"]== 2
+    assert summary["counts"]["runs"]== 3
+
+    lines= (tmp_path / "out" / "search_thp1_atacseq.tsv").read_text(encoding= "utf-8").splitlines()
+    table= [dict(zip(lines[0].split("\t"), line.split("\t"))) for line in lines[1:]]
+
+    assert [row["study"] for row in summary["rows"]]== [row["Study"] for row in table]
+    assert [row["runs"] for row in summary["rows"]]== [int(row["Runs"]) for row in table]
+    assert [row["confidence"] for row in summary["rows"]]== [row["Confidence"] for row in table]
