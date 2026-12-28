@@ -10,6 +10,8 @@ import urllib.parse
 import urllib.request
 from contextlib import contextmanager
 
+import truststore
+
 log= logging.getLogger(__name__)
 
 # ----------      Constants   -----------
@@ -38,7 +40,9 @@ class Stopped(Exception):
 # ----------  Main Functions  -----------
 
 def configure(settings):
-    """Use the NCBI API key and email from settings for every E-utilities request"""
+    """Use the NCBI API key and email from settings for every E-utilities request, and the computer's own
+    certificates for every download, so networks that check secure connections (school, work) are trusted"""
+    truststore.inject_into_ssl()
     NCBI["api_key"]= settings.get("ncbi_api_key") or ""
     NCBI["email"]= settings.get("ncbi_email") or ""
 
@@ -88,7 +92,7 @@ def download_text(url, params, tries= 3):
                 raise CertificateError("Certificate error. See the README") from error
             problem= f"connection problem ({error.reason})"
 
-        except socket.timeout:
+        except socket.timeout:  # noqa: UP041
             # Server stopped answering
             problem= "timed out"
 

@@ -1,0 +1,82 @@
+/* aeneid theme: an instrument panel.
+   Every color, font, and size the pages use is set here. Change a value here and each page follows. */
+
+/* ---------- Dark (default) ---------- */
+:root {
+    --bg: #14130f;
+    --panel: #1c1a16;
+    --raised: #25231d;
+    --rule: #34302a;
+    --text: #ddd8ca;
+    --dim: #9a9382;
+    --signal: #ffb020;
+    --signal-soft: #ffb02022;
+    --good: #9cc96b;
+    --warn: #e0675a;
+
+    --font-text: "IBM Plex Sans", system-ui, sans-serif;
+    --font-data: "IBM Plex Mono", ui-monospace, monospace;
+
+    --size: 15px;
+    --size-small: 13px;
+    --row: 2.4em;
+    --gap: 16px;
+    --radius: 6px;          /* inputs, buttons and boxes on the page; the tabs stay square */
+}
+
+/* ---------- Light: an instrument's LCD ---------- */
+:root[data-theme="light"] {
+    --bg: #d8dbcc;
+    --panel: #cfd2c2;
+    --raised: #c4c8b6;
+    --rule: #a9ad9a;
+    --text: #1c1e18;
+    --dim: #55584c;
+    --signal: #7d4700;
+    --signal-soft: #7d470018;
+    --good: #2f5a17;
+    --warn: #9e2a22;
+}
+
+/* The page follows the computer unless the switch has picked a side. */
+@media (prefers-color-scheme: light) {
+    :root:not([data-theme="dark"]) {
+        --bg: #d8dbcc;
+        --panel: #cfd2c2;
+        --raised: #c4c8b6;
+        --rule: #a9ad9a;
+        --text: #1c1e18;
+        --dim: #55584c;
+        --signal: #7d4700;
+        --signal-soft: #7d470018;
+        --good: #2f5a17;
+        --warn: #9e2a22;
+    }
+}
+
+/* ---------- Base ---------- */
+* { box-sizing: border-box; }
+
+body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-text);
+    font-size: var(--size);
+    line-height: 1.5;
+}
+
+.data, table, input, select, .log {
+    font-family: var(--font-data);
+    font-variant-numeric: tabular-nums;
+}
+
+.label {
+    font-family: var(--font-data);
+    font-size: var(--size-small);
+    color: var(--dim);
+    text-transform: lowercase;
+}
+
+.sure { color: var(--good); }
+.check { color: var(--warn); }

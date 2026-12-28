@@ -1,2 +1,5 @@
 openpyxl>=3.0
 pyyaml>=5.1
+starlette>=0.40
+uvicorn>=0.30
+truststore>=0.10
