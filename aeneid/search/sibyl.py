@@ -115,6 +115,20 @@ class Search:
     def new(self, confidence):
         """The results with this confidence that have no tsv yet"""
         return [result for result in self.results if result.confidence == confidence and result.study not in self.pulled]
+    
+    def summary(self):
+        """The search as plain data (text, numbers, lists, True or False), ready to send to the pages as JSON.
+        Example: search(...).summary()["counts"]
+                -> {"studies": 96, "sure": 71, "check": 25, "controlled": 0, "pulled": 44, "runs": 1284}
+        """
+        rows= [result_row(result, self.pulled) for result in self.results]
+        counts= {"studies": len(rows), "sure": len(self.new(SURE)), "check": len(self.new(CHECK)),
+                "controlled": sum(1 for row in rows if row["confidence"]== CONTROLLED),
+                "pulled": sum(1 for row in rows if row["pulled"]), "runs": sum(row["runs"] for row in rows)}
+        files= {"table": str(self.table), "sure_list": str(self.sure_list), "check_list": str(self.check_list),
+                "record": str(self.record_file)}
+
+        return {"counts": counts, "files": files, "rows": rows}
 
 @dataclass
 class Criterion:
@@ -414,6 +428,19 @@ def write_results(results, out_dir, name, pulled= ()):
         lists.append(path)
 
     return [table] + lists
+
+def result_row(result, pulled= ()):
+    """One study of the results as plain data: what a row of search_<name>.tsv says, with lists kept as lists.
+
+    Example: result_row(candidate)["runs"] -> 12
+    """
+    hits= result.hits or RunHits()
+
+    return {"study": result.study, "source": result.source, "confidence": result.confidence,
+            "reasons": list(result.reasons), "pulled": result.study in pulled, "title": result.title,
+            "organism": result.organism, "samples": result.samples or len(hits.samples), "runs": len(hits.runs),
+            "published": result.date, "archive_studies": sorted(hits.archive_studies),
+            "found_by": list(result.found_by), "found": {category: list(names) for category, names in result.matched.items()}}
 
 def write_record(out_dir, name, criteria, record, results, pulled= ()):
     """search_<name>_record.txt: when the search ran, what each database was asked, and what came

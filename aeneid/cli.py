@@ -133,22 +133,20 @@ def run_search(args, settings):
     """Search with settings' search: and any --find, then say what was found and what to run next"""
     plan= search_plan(settings["search"], args.find)
     found= sibyl.search(plan, settings, args.out, ask, args.refresh, args.offline)
+    counts= found.summary()["counts"]
 
-    sure= found.new(sibyl.SURE)
-    check= found.new(sibyl.CHECK)
-    controlled= [result for result in found.results if result.confidence== sibyl.CONTROLLED]
-    print(f"\n{len(found.results)} studies match: {len(sure)} sure and {len(check)} to check are new, "
-          f"{sum(1 for result in found.results if result.study in found.pulled)} are already in {settings['tsv_dir']}")
+    print(f"\n{counts['studies']} studies match: {counts['sure']} sure and {counts['check']} to check are new, "
+          f"{counts['pulled']} are already in {settings['tsv_dir']}")
 
-    if controlled:
-        print(f"{len(controlled)} are controlled access (dbGaP): in the table, not in the lists")
+    if counts["controlled"]:
+        print(f"{counts['controlled']} are controlled access (dbGaP): in the table, not in the lists")
 
     print(f"Table (with why each check study needs a look): {found.table}")
     print(f"Record of the search (date, queries, counts): {found.record_file}")
 
-    if sure:
+    if counts["sure"]:
         print(f"\nTo add the sure ones:  aeneid build --study-file {found.sure_list}")
-    if check:
+    if counts["check"]:
         print(f"Once checked:          aeneid build --study-file {found.check_list}")
 
 
