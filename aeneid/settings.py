@@ -14,6 +14,7 @@ DEFAULTS= {
     "workbook": "curated_metadata.xlsx",
     "assays": [],
     "organisms": [],
+    "single_cell": False,
     "empty_value": "None",
     "fields": {
         "Cell_line": ["cell.line", "cell_line", "cell.type", "tissue", "source_name"],
@@ -46,7 +47,9 @@ DEFAULTS= {
     },
     "synonyms": {},
     "search_limit": 20000,
-}
+    # Runs, not studies: human ATAC-seq is about 130,000 runs, human RNA-seq is millions
+    "run_search_limit": 200000,
+    }
 
 # ---------- Main Functions ----------
 

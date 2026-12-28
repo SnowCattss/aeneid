@@ -16,6 +16,11 @@ assays: [ATAC-seq]
 # Leave empty to keep every organism.
 organisms: [Homo sapiens]
 
+# Single-cell runs (the archive labels them GENOMIC SINGLE CELL) they are left out unless this is true
+# When true they are kept and marked for review. Runs whose title only suggests single cell
+# (scATAC, snATAC, multiome, 10x) are always kept and marked for review
+single_cell: false
+
 # What to write when something is known to be empty
 empty_value: None
 
@@ -27,7 +32,7 @@ fields:
   Time: [time, timepoint, time.point]
 
 # These columns are used if nothing better is known
-# Maked as NEEDS REVIEW
+# Marked as NEEDS REVIEW
 weak_fields: [cell.type, tissue, source_name]
 
 # Extra columns joined into 'Others' as "name: value; name: value"
@@ -40,7 +45,7 @@ varying_fields: [growth_protocol]
 # Values that are treated as empty
 ignore_values: ["n/a", na, "--", "-", hg19, hg38]
 
-# Treatement values that are control/untreated
+# Treatment values that are control/untreated
 untreated_values: [nt, untreated, control, none, no treatment, mock, "uninfected"]
 
 # After a build, does it ask to open the links of each new study
@@ -97,3 +102,6 @@ synonyms:
 
 # A net bigger than this many studies stops and asks first
 search_limit: 20000
+
+# The run search counts runs, not studies. It asks before downloading more than this
+run_search_limit: 200000

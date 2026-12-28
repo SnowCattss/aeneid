@@ -1,0 +1,313 @@
+{
+  "accno" : "E-MTAB-12595",
+  "attributes" : [ {
+    "name" : "ReviewType",
+    "value" : "DoubleBlind"
+  }, {
+    "name" : "Title",
+    "value" : "multiomic snRNAseq/snATACseq of human implantation sites, placenta and decidua"
+  }, {
+    "name" : "ReleaseDate",
+    "value" : "2023-02-09"
+  }, {
+    "name" : "RootPath",
+    "value" : "E-MTAB-12595"
+  }, {
+    "name" : "AttachTo",
+    "value" : "ArrayExpress"
+  } ],
+  "section" : {
+    "accno" : "s-E-MTAB-12595",
+    "type" : "Study",
+    "attributes" : [ {
+      "name" : "Title",
+      "value" : "multiomic snRNAseq/snATACseq of human implantation sites, placenta and decidua"
+    }, {
+      "name" : "Study type",
+      "value" : "single nucleus RNA sequencing",
+      "valqual" : [ {
+        "name" : "Ontology",
+        "value" : "EFO"
+      }, {
+        "name" : "TermId",
+        "value" : "EFO_0009809"
+      } ]
+    }, {
+      "name" : "Organism",
+      "value" : "Homo sapiens"
+    }, {
+      "name" : "Description",
+      "value" : "These samples are part of a study to provide a spatially resolved single-cell multiomics map of human trophoblast differentiation in early pregnancy. Here we profiled human implantation sites, decidual and placental samples from 6-9 PCW by 10x multiome snRNA-seq/snATAC-seq."
+    } ],
+    "links" : [ {
+      "url" : "E-MTAB-12421",
+      "attributes" : [ {
+        "name" : "Type",
+        "value" : "Biostudies"
+      } ]
+    }, {
+      "url" : "ERP144790",
+      "attributes" : [ {
+        "name" : "Type",
+        "value" : "ENA"
+      } ]
+    } ],
+    "subsections" : [ {
+      "type" : "author",
+      "attributes" : [ {
+        "name" : "Name",
+        "value" : "Luz Garcia-Alonso M"
+      }, {
+        "name" : "Email",
+        "value" : "lg18@sanger.ac.uk"
+      }, {
+        "name" : "Role",
+        "value" : "submitter"
+      }, {
+        "name" : "affiliation",
+        "value" : "o2",
+        "reference" : true
+      } ]
+    }, {
+      "accno" : "o2",
+      "type" : "organisation",
+      "attributes" : [ {
+        "name" : "Name",
+        "value" : "Wellcome Sanger Institute, Cambridge, UK"
+      }, {
+        "name" : "Address",
+        "value" : "Wellcome Trust Genome Campus, Hinxton, Saffron Walden CB10 1RQ"
+      } ]
+    }, [ {
+      "type" : "Protocols",
+      "attributes" : [ {
+        "name" : "Name",
+        "value" : "P-MTAB-129885"
+      }, {
+        "name" : "Type",
+        "value" : "nucleic acid sequencing protocol",
+        "valqual" : [ {
+          "name" : "Ontology",
+          "value" : "EFO"
+        }, {
+          "name" : "TermId",
+          "value" : "EFO_0004170"
+        } ]
+      }, {
+        "name" : "Description",
+        "value" : "Libraries for snRNAseq were sequenced, aiming at a minimum coverage of 20,000 raw reads per cell, on the Illumina HiSeq 4000 or Novaseq 6000 systems; using the sequencing format; read 1: 26 cycles; i7 index: 8 cycles, i5 index: 0 cycles; read 2: 98 cycles.Libraries for snATAC-seq were sequenced on Illumina NovaSeq 6000, aiming at a minimum coverage of 10,000 fragments per cell, with the following sequencing format; read 1: 50 cycles; i7 index: 8 cycles, i5 index: 16 cycles; read 2: 50 cycles."
+      }, {
+        "name" : "Hardware",
+        "value" : "Illumina NovaSeq 6000"
+      }, {
+        "name" : "Software",
+        "value" : "custom"
+      } ]
+    }, {
+      "type" : "Protocols",
+      "attributes" : [ {
+        "name" : "Name",
+        "value" : "P-MTAB-129884"
+      }, {
+        "name" : "Type",
+        "value" : "nucleic acid library construction protocol",
+        "valqual" : [ {
+          "name" : "Ontology",
+          "value" : "EFO"
+        }, {
+          "name" : "TermId",
+          "value" : "EFO_0004184"
+        } ]
+      }, {
+        "name" : "Description",
+        "value" : "For snRNA-seq/scATAC-seq experiments, cells were loaded according to the manufacturer’s protocol for the Chromium Single Cell Multiome ATAC + Gene Expression v1.0 to attain between 2,000 and 10,000 nucleus per well."
+      } ]
+    }, {
+      "type" : "Protocols",
+      "attributes" : [ {
+        "name" : "Name",
+        "value" : "P-MTAB-129883"
+      }, {
+        "name" : "Type",
+        "value" : "nucleic acid extraction protocol",
+        "valqual" : [ {
+          "name" : "Ontology",
+          "value" : "EFO"
+        }, {
+          "name" : "TermId",
+          "value" : "EFO_0002944"
+        } ]
+      }, {
+        "name" : "Description",
+        "value" : "Single-nuclei suspensions were isolated from frozen tissue sections when performing multiomic snRNA-seq/scATAC-seq. Thick (300 µm) sections were cryosectioned, and kept in a tube on dry ice until subsequent processing. Nuclei were released via Dounce homogenisation as described in detail in the protocols.io of PMID:26890679"
+      } ]
+    }, {
+      "type" : "Protocols",
+      "attributes" : [ {
+        "name" : "Name",
+        "value" : "P-MTAB-129882"
+      }, {
+        "name" : "Type",
+        "value" : "sample collection protocol",
+        "valqual" : [ {
+          "name" : "Ontology",
+          "value" : "EFO"
+        }, {
+          "name" : "TermId",
+          "value" : "EFO_0005518"
+        } ]
+      }, {
+        "name" : "Description",
+        "value" : "Tissue samples used for this study were obtained with written informed consent from all participants in accordance with the guidelines in The Declaration of Helsinki 2000."
+      } ]
+    } ], {
+      "accno" : "s-samples-factors-E-MTAB-12595",
+      "type" : "Samples",
+      "attributes" : [ {
+        "name" : "Sample count",
+        "value" : "6"
+      }, {
+        "name" : "Experimental Factors",
+        "value" : "protocol",
+        "valqual" : [ {
+          "name" : "TermName",
+          "value" : "protocol"
+        } ]
+      }, {
+        "name" : "Experimental Designs",
+        "value" : "development or differentiation design",
+        "valqual" : [ {
+          "name" : "TermId",
+          "value" : "EFO:0001746"
+        } ]
+      } ],
+      "subsections" : [ {
+        "accno" : "exp_factor-E-MTAB-12595",
+        "type" : "Experimental Factors",
+        "subsections" : [ [ {
+          "type" : "Factors Table",
+          "attributes" : [ {
+            "name" : "protocol",
+            "value" : "snucRNA-seq"
+          }, {
+            "name" : "No. of Samples",
+            "value" : "3",
+            "valqual" : [ {
+              "name" : "url",
+              "value" : "https://www.ebi.ac.uk/ena/browser/view/ERS14605341-ERS14605343"
+            } ]
+          } ]
+        }, {
+          "type" : "Factors Table",
+          "attributes" : [ {
+            "name" : "protocol",
+            "value" : "snucATAC-seq"
+          }, {
+            "name" : "No. of Samples",
+            "value" : "3",
+            "valqual" : [ {
+              "name" : "url",
+              "value" : "https://www.ebi.ac.uk/ena/browser/view/ERS14605338-ERS14605340"
+            } ]
+          } ]
+        } ] ]
+      }, {
+        "accno" : "source_chars-E-MTAB-12595",
+        "type" : "Source Characteristics",
+        "subsections" : [ [ {
+          "type" : "Characteristics Table",
+          "attributes" : [ {
+            "name" : "protocol",
+            "value" : "snucRNA-seq"
+          }, {
+            "name" : "No. of Samples",
+            "value" : "3",
+            "valqual" : [ {
+              "name" : "url",
+              "value" : "https://www.ebi.ac.uk/ena/browser/view/ERS14605341-ERS14605343"
+            } ]
+          } ]
+        }, {
+          "type" : "Characteristics Table",
+          "attributes" : [ {
+            "name" : "protocol",
+            "value" : "snucATAC-seq"
+          }, {
+            "name" : "No. of Samples",
+            "value" : "3",
+            "valqual" : [ {
+              "name" : "url",
+              "value" : "https://www.ebi.ac.uk/ena/browser/view/ERS14605338-ERS14605340"
+            } ]
+          } ]
+        } ] ]
+      } ]
+    }, {
+      "accno" : "s-assays-data-E-MTAB-12595",
+      "type" : "Assays and Data",
+      "attributes" : [ {
+        "name" : "Assay count",
+        "value" : "6"
+      }, {
+        "name" : "Technology",
+        "value" : "Sequencing assay"
+      }, {
+        "name" : "Assay by Molecule",
+        "value" : "RNA assay"
+      } ],
+      "subsections" : [ {
+        "accno" : "mt-E-MTAB-12595",
+        "type" : "MAGE-TAB Files",
+        "files" : [ {
+          "path" : "E-MTAB-12595.idf.txt",
+          "size" : 3316,
+          "attributes" : [ {
+            "name" : "Type",
+            "value" : "IDF File"
+          }, {
+            "name" : "Format",
+            "value" : "tab-delimited text"
+          }, {
+            "name" : "Description",
+            "value" : "Investigation Design Format (IDF)"
+          } ],
+          "type" : "file"
+        }, {
+          "path" : "E-MTAB-12595.sdrf.txt",
+          "size" : 21376,
+          "attributes" : [ {
+            "name" : "Type",
+            "value" : "SDRF File"
+          }, {
+            "name" : "Format",
+            "value" : "tab-delimited text"
+          }, {
+            "name" : "Description",
+            "value" : "Sample and Data Relationship Format (SDRF)"
+          } ],
+          "type" : "file"
+        } ]
+      } ]
+    }, {
+      "accno" : "score-E-MTAB-12595",
+      "type" : "MINSEQE Score",
+      "attributes" : [ {
+        "name" : "Exp. Design",
+        "value" : "*"
+      }, {
+        "name" : "Protocols",
+        "value" : "*"
+      }, {
+        "name" : "Variables",
+        "value" : "*"
+      }, {
+        "name" : "Processed",
+        "value" : "-"
+      }, {
+        "name" : "Raw",
+        "value" : "*"
+      } ]
+    } ]
+  },
+  "type" : "submission"
+}

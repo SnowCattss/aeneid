@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "aeneid"
 dynamic = ["version"]
-description = "Collect GEO/SRA run metadata into one curated Excel workbook"
+description = "Find studies in GEO and the run archives and collect their run metadata into one curated Excel workbook"
 requires-python = ">=3.8"
 dependencies = ["openpyxl>=3.0", "pyyaml>=5.1"]
 
@@ -15,8 +15,8 @@ dev = ["pytest"]
 [project.scripts]
 aeneid = "aeneid.cli:main"
 
-[tool.setuptools]
-packages = ["aeneid"]
+[tool.setuptools.packages.find]
+include = ["aeneid*"]
 
 [tool.setuptools.dynamic]
 version = {attr = "aeneid.__version__"}

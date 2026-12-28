@@ -10,7 +10,8 @@ Rules:
 
 import re
 
-from .names import normalize, yours
+from ..search.names import normalize, yours
+from ..studies import GEO, kind_of
 
 # ---------- Constants ----------
 
@@ -38,7 +39,13 @@ UNLABELLED= ("OTHER", "")
 # Where an unlabelled run's assay is looked for
 ASSAY_TEXT_FIELDS= ("title", "LibraryName", "description")
 
-# ---------- Main Functions ----------
+# What the archives put in LibrarySource for single-cell libraries (GENOMIC SINGLE CELL)
+SINGLE_CELL_SOURCE= "SINGLE CELL"
+# Words that suggest single-cell data the archive didn't lable, looked for in title and library name only
+SINGLE_CELL_WORDS= ("singlecell", "singlenucle", "scatac", "snatac", "multiome", "10x")
+SINGLE_CELL_FIELDS= ("title", "LibraryName")
+
+# # ---------- Main Functions ----------
 
 def build_overview_rows(gse, runs, settings):
     """Returns (Runs overview rows for the runs kept, {reason left out: count})"""
@@ -80,7 +87,7 @@ def build_overview_rows(gse, runs, settings):
     rows= [overview_row(gse, run, study_treatments, varying, settings) for run in kept]
     return rows, left_out
 
-def study_summary(gse, runs, rows, left_out):
+def study_summary(study, runs, rows, left_out):
     """Studies overview row for one study"""
     kept_srrs= {row["SRR"] for row in rows}
     kept_runs= [run for run in runs if run["SRR"] in kept_srrs]
@@ -88,6 +95,9 @@ def study_summary(gse, runs, rows, left_out):
     layouts= sorted({run.get("LibraryLayout", "").title() for run in kept_runs} - {""})
     conditions= {tuple(row[column] for column in CONDITION_COLUMNS) for row in rows}
 
+    # A GEO sample is a GSM. Other studies' samples are counted by BioSample
+    sample_column= "GSM" if kind_of(study)== GEO else "BioSample"
+ 
     flagged= {name for row in rows for name in row["Review"]}
     review= []
 
@@ -99,16 +109,18 @@ def study_summary(gse, runs, rows, left_out):
 
     first= runs[0]
     return {
-        "GSE": gse,
+        "Study": study,
+        "Source": kind_of(study),
         "Cell line(s)": ", ".join(distinct(row["Cell_line"] for row in rows)),
         "Conditions": len(conditions),
-        "Samples (GSM)": len({run.get("GSM") for run in kept_runs}),
+        "Samples": len({run.get(sample_column) for run in kept_runs}),
         "Runs (SRR)": len(rows),
         "Library layout": " / ".join(layouts),
         "What the experiment compares": suggest_comparison(rows),
         "Review": review,
         "Series title": first.get("series_title", ""),
         "PMID": first.get("series_pubmed_id", ""),
+        "Archive study": ", ".join(distinct(run.get("SRAStudy") for run in kept_runs)),
         "Left out": "; ".join(f"{count} {reason}" for reason, count in sorted(left_out.items())),
     }
 
@@ -118,14 +130,34 @@ def why_left_out(run, settings):
     """The reason a run isn't on Runs overview, or None if it's kept"""
     strategy= run.get("LibraryStrategy") or ""
 
-    # An empty list keeps every assay / organism
-    if settings["assays"] and strategy not in settings["assays"] and not assay_from_text(run, settings):
+    # A run SRA labels OTHER is kept if its title names an assay in settings (assay_from_text)
+    if not assay_matches(strategy, settings) and not assay_from_text(run, settings):
         return f"assay {strategy or 'unknown'}"
 
     if settings["organisms"] and run.get("organism") not in settings["organisms"]:
         return f"organism {run.get('organism') or 'unknown'}"
 
+    if is_single_cell(run) and not settings["single_cell"]:
+        return "single cell"
+
     return None
+
+def assay_matches(strategy, settings):
+    """True if the library strategy is one of the assays in settings, however it's written:
+    'ATAC_SEQ' and 'atac-seq' match 'ATAC-seq'. An empty assays list matches every one"""
+    if not settings["assays"]:
+        return True
+    
+    return normalize(strategy) in {normalize(assay) for assay in settings["assays"]}
+
+def is_single_cell(run):
+    """True if the archive labels the run single cell (GENOMIC SINGLE CELL, TRANSCRIPTOMIC SINGLE CELL)"""
+    return SINGLE_CELL_SOURCE in (run.get("LibrarySource") or "").upper()
+
+def single_cell_words(run):
+    """Single-cell words in a run's title or library name: 'PBMC_scATAC_rep1' -> ['scatac']"""
+    text= normalize(" ".join(run.get(field) or "" for field in SINGLE_CELL_FIELDS))
+    return [word for word in SINGLE_CELL_WORDS if word in text]
 
 def overview_row(gse, run, study_treatments, varying, settings):
     """Runs overview values for one run"""
@@ -168,8 +200,16 @@ def overview_row(gse, run, study_treatments, varying, settings):
     # Kept because the samples text names the assay, not SRA
     strategy= run.get("LibraryStrategy") or "unknown"
 
-    if settings["assays"] and strategy not in settings["assays"]:
+    if not assay_matches(strategy, settings):
         others= join_parts(others, f"library strategy: {strategy}, sample text says {assay_from_text(run, settings)}")
+        check_others= True
+
+    # A single-cell run is only here when single_cell is on; either way a person checks it
+    if is_single_cell(run):
+        others= join_parts(others, f"library source: {run.get('LibrarySource')}")
+        check_others= True
+    elif single_cell_words(run):
+        others= join_parts(others, f"may be single cell (title says {', '.join(single_cell_words(run))})")
         check_others= True
 
     for column, check in (("Cell_line", check_cell_line), ("Treatment", check_treatment), ("Time", check_time), ("Others", check_others)):
@@ -178,7 +218,7 @@ def overview_row(gse, run, study_treatments, varying, settings):
 
     return {
                 "SRR": run["SRR"],
-        "GSE": gse,
+        "Study": gse,
         "Title": run.get("title", ""),
         "Cell_line": cell_line,
         "Treatment": treatment,
@@ -422,4 +462,3 @@ def title_words(title):
 def join_parts(*parts):
     """Join the parts that aren't empty with '; '"""
     return "; ".join(part for part in parts if part)
-

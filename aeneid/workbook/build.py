@@ -2,9 +2,9 @@ import logging
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from ..aeneas import pull_studies
+from ..studies import tsv_path, write_messages
 from . import anchises, extract, reader
-from .aeneas import pull_studies
-from .gse import tsv_path, write_messages
 
 log= logging.getLogger(__name__)
 
@@ -34,7 +34,7 @@ def build_workbook(tsv_dir, workbook_path, settings, wanted= (), redo=()):
 
     workbook= anchises.open_or_create(workbook_path)
     result= BuildResult(workbook)
-    done= anchises.gses_already_done(workbook)
+    done= anchises.studies_already_done(workbook)
 
     for gse in redo:
         if gse not in done:
@@ -66,8 +66,8 @@ def build_workbook(tsv_dir, workbook_path, settings, wanted= (), redo=()):
         raise FileNotFoundError(f"Folder not found: {tsv_dir}; set tsv_dir in settings or use --tsv-dir")
 
     only= set(wanted) | set(redo) or None
-    studies, notes= reader.read_tsv_folder(tsv_dir, skip_gses= done, only_gses= only)
-
+    studies, notes= reader.read_tsv_folder(tsv_dir, skip_studies= done, only_studies= only)
+    
     for number, (gse, runs) in enumerate(sorted(studies.items()), start= 1):
         count= f"[{number}/{len(studies)}] {gse}"
         rows, left_out= extract.build_overview_rows(gse, runs, settings)

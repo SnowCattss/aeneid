@@ -55,7 +55,8 @@ def download_text(url, params, tries= 3):
         except urllib.error.HTTPError as error:
             if error.code!= 429 and error.code< 500:
                 raise
-            problem= f"server busy ({error.code})"
+            # ENA answers a query it can't read with 500, so what the server says is kept
+            problem= f"server error ({error.code}){server_says(error)}"
 
         except urllib.error.URLError as error:
             if isinstance(error.reason, ssl.SSLError):
@@ -82,3 +83,10 @@ def ncbi_params():
 def pause():
     """Seconds to wait before each request, so NCBI's limit isn't passed"""
     return PAUSE_WITH_KEY if NCBI["api_key"] else PAUSE_SECONDS
+
+def server_says(error):
+    """': ' and the reason a server gave with an error, on one line, or '' when it sent
+    nothing useful (an HTML error page is left out)"""
+    said= " ".join(error.read().decode("utf-8", errors= "replace").split())[:300]
+
+    return "" if not said or said.startswith("<") else f": {said}"

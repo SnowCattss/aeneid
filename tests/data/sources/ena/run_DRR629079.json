@@ -1,0 +1,3 @@
+[
+{"run_accession":"DRR629079","study_accession":"PRJDB19903","secondary_study_accession":"DRP017487","study_alias":"PRJDB19903","study_title":"Functional Analysis of ZFP91 in Myeloid Leukemia Cells to Identify EVI1 Expression Regulation","sample_accession":"SAMD00858625","secondary_sample_accession":"DRS677676","sample_title":"","cell_line":"","cell_type":"","library_strategy":"ATAC-seq","experiment_title":"NextSeq 2000 paired end sequencing: ATAC-seq in control K562 (NT1)","fastq_ftp":"ftp.sra.ebi.ac.uk/vol1/fastq/DRR629/DRR629079/DRR629079_1.fastq.gz;ftp.sra.ebi.ac.uk/vol1/fastq/DRR629/DRR629079/DRR629079_2.fastq.gz"}
+]

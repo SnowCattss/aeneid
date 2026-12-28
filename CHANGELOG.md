@@ -1,5 +1,73 @@
 # Changelog
 
+## 0.4.0 - Portitor
+
+Searches every archive, not only GEO: search and fetch now cover ArrayExpress, the Genomic Expression
+Archive (GEA), and studies that are only in the run archives (SRA, ENA, DDBJ).
+
+### Upgrading from 0.3.x
+
+- Reinstall from the aeneid folder: `pip install .`
+- New settings: `single_cell` and `run_search_limit`. Copy them from `settings.example.yaml`.
+- A 0.3.0 workbook is updated the first time `build` opens it: `GSE` becomes `Study`,
+  `Samples (GSM)` becomes `Samples`, and `Source` and `Archive study` are added at the end.
+  Nothing already there is changed; `--redo` a study to fill in its `Archive study`.
+- `--gse-file` still works; its new name is `--study-file`.
+
+### Search
+
+- New run search: two ENA queries per search, runs labelled with the assay and runs labelled
+  `OTHER` whose experiment title names it, with the organism and date filters. It finds studies GEO
+  doesn't have, and GEO studies GEO's search missed.
+- Each run is named by its best write-up: GSE or E-MTAB from its study alias, else the E-GEAD whose
+  entry lists it, else its archive study (SRP, ERP, DRP). Studies are merged with GEO's by number.
+- A study passes the assay when the archive labels its runs with it, and another category when a
+  name is in its runs' cell line, sample, experiment or study title. Only runs labelled `OTHER`: check.
+- dbGaP studies are listed as `controlled access` in the table, not in the lists.
+- The table gains `Source`, `Runs`, `Archive study` and `Found by`; `GSE` is now `Study`.
+- New `search_NAME_record.txt`: the date, every query to each database and the counts.
+- Each run query is counted first and asks before downloading more than `run_search_limit` runs.
+  ENA's and GEA's answers are saved in `search_cache/` like GEO's.
+- THP-1 ATAC-seq in human: 96 studies instead of 94, none of 0.3.0's lost, 8 check studies now sure.
+
+### Fetch
+
+- Any study number: `GSE`, `E-MTAB-`, `E-GEAD-`, `SRP`, `ERP` or `DRP`. Each has its own route,
+  and every route writes the same `STUDY_complete_metadata.tsv`:
+  - E-MTAB: runs from ENA by the archive study its ArrayExpress record links to
+  - E-GEAD: runs from ENA by the runs its GEA entry lists
+  - SRP, ERP, DRP: runs from ENA by the archive study, which also gives the title
+  - Outside GEO, sample details come from BioSample, named the way GEO characteristics are
+    (`organism part` → `organism.part`). A BioSample value fills a blank column but never replaces one.
+- dbGaP studies go to failed.txt as controlled access.
+- A run with no FASTQ files in ENA (10x runs) is still written, with the links blank.
+- GSE output is unchanged.
+
+### Build and workbook
+
+- Single-cell runs (the archive labels them `SINGLE CELL`) are left out unless `single_cell: true`,
+  and are marked for review when kept. A title that only suggests single cell (scATAC, multiome, 10x)
+  is always kept and marked.
+- Assay names match however they're written: `ATAC_SEQ` (GEA) matches `ATAC-seq`.
+- Studies overview: new `Source` (GEO, ArrayExpress, GEA, Archive) and `Archive study` columns.
+  `Samples` counts GSMs for GEO studies and BioSamples for the rest.
+- Every study links to its own database; runs and archive studies link to ENA.
+- Rows are written by column name, so an older workbook's columns can be in any order.
+
+### Code
+
+- New folders: `sources/` (every outside service: `net.py`, `geo.py`, `ena.py`, `arrayexpress.py`,
+  `gea.py`, `biosample.py`), `search/` (`sibyl.py`, `names.py`), and `workbook/` (`build.py`, `reader.py`,
+  `extract.py`, `anchises.py`). `gse.py` is now `studies.py`.
+- `aeneas.py` only picks each study's route and writes the file; the GEO code moved to `sources/geo.py`.
+- A server's reason for an error (ENA answers a bad query with 500) is kept in failed.txt.
+
+### Tests
+
+- 242 tests. They cover every fetch route, the run search, old workbooks, BioSample, and single cell,
+  without the internet. Run `python -m pytest`; install with `pip install -e ".[dev]"` so the tests
+  use the code in the folder.
+
 ## 0.3.0 - Aureus ramus
 
 - New `aeneid search` (sibyl.py): finds GEO studies for any mix of categories in the settings

@@ -1,21 +1,21 @@
 import openpyxl
 import pytest
 
-from aeneid import anchises
-from aeneid.extract import build_overview_rows, study_summary
-from aeneid.reader import read_tsv_folder
+from aeneid.workbook import anchises
+from aeneid.workbook.extract import build_overview_rows, study_summary
+from aeneid.workbook.reader import read_tsv_folder
 
 
 def build(path, data_dir, settings, redo= ()):
     """'aeneid build' without the command line: open, add, format, save"""
     book= anchises.open_or_create(path)
-    done= anchises.gses_already_done(book)
+    done= anchises.studies_already_done(book)
 
     for gse in redo:
         anchises.remove_study(book, gse)
         done.discard(gse)
 
-    studies, _= read_tsv_folder(data_dir, skip_gses= done)
+    studies, _= read_tsv_folder(data_dir, skip_studies= done)
 
     for gse, runs in studies.items():
         rows, left_out= build_overview_rows(gse, runs, settings)
@@ -113,7 +113,7 @@ def test_red_rules(workbook):
         assert f'", {name},"' in formulas
 
 def test_linked(workbook):
-    # SRR and GSE should be linked
+    # SRR and Study should be linked
     book, _= workbook
     srr, gse= book[anchises.RUNS]["A2"], book[anchises.RUNS]["B2"]
 
@@ -123,13 +123,13 @@ def test_linked(workbook):
 def test_updating_date(tmp_path):
     # A study keeps it's first added on date
     book= anchises.open_or_create(tmp_path / "test.xlsx")
-    anchises.update_study(book, {"GSE": "GSE1", "Conditions": 1})
+    anchises.update_study(book, {"Study": "GSE1", "Conditions": 1})
 
     sheet= book[anchises.STUDIES]
     added_on= anchises.STUDY_COLUMNS.index("Added on") + 1
     sheet.cell(2, added_on, "2020-01-01")
 
-    anchises.update_study(book, {"GSE": "GSE1", "Conditions": 2})
+    anchises.update_study(book, {"Study": "GSE1", "Conditions": 2})
 
     assert sheet.max_row == 2                                  # updated, not added again
     assert sheet.cell(2, anchises.STUDY_COLUMNS.index("Conditions") + 1).value == 2
@@ -174,3 +174,44 @@ def test_save_open_file(tmp_path, monkeypatch):
         anchises.save(book, path)
 
     assert list(tmp_path.iterdir())== []
+# ---------- workbooks from before 0.4.0 ----------
+
+OLD_STUDY_COLUMNS= ["GSE", "Cell line(s)", "Conditions", "Samples (GSM)", "Runs (SRR)", "Library layout",
+                    "What the experiment compares", "Review", "Series title", "PMID", "Left out", "Added on"]
+
+def test_old_workbook_upgraded(tmp_path, data_dir, settings):
+    # Old headers are renamed, new columns go at the end, and nothing already there moves
+    path= tmp_path / "old.xlsx"
+    old= openpyxl.Workbook()
+    old.remove(old.active)
+    old.create_sheet(anchises.STUDIES).append(OLD_STUDY_COLUMNS)
+    old[anchises.STUDIES].append(["GSE1", "edited by hand", 1, 2, 2])
+    old.create_sheet(anchises.RUNS).append(["SRR", "GSE", "Title", "Cell_line", "Treatment", "Time", "Others", "Review"])
+    old.create_sheet(anchises.RAW).append(["GSE"])
+    old.save(path)
+
+    book= build(path, data_dir, settings)
+    sheet= book[anchises.STUDIES]
+    names= [cell.value for cell in sheet[1]]
+
+    assert names[0] == "Study" and "Samples" in names and "GSE" not in names
+    assert names[len(OLD_STUDY_COLUMNS):] == ["Source", "Archive study"]
+    assert sheet["B2"].value == "edited by hand"
+    assert column(sheet, "Source")[0] == "GEO"                   # filled in from the study number
+    assert [cell.value for cell in book[anchises.RUNS][1]][1] == "Study"
+
+
+def test_links_for_every_source(tmp_path):
+    # Each study links to its own database, runs and archive studies to ENA
+    book= anchises.open_or_create(tmp_path / "test.xlsx")
+
+    for study, archive in (("E-MTAB-12595", "ERP144790"), ("E-GEAD-893", "DRP017487"), ("DRP005677", "DRP005677")):
+        anchises.update_study(book, {"Study": study, "Archive study": archive})
+
+    anchises.format_sheets(book)
+    sheet= book[anchises.STUDIES]
+
+    assert sheet["A2"].hyperlink.target == "https://www.ebi.ac.uk/biostudies/arrayexpress/studies/E-MTAB-12595"
+    assert sheet["A3"].hyperlink.target == "https://ddbj.nig.ac.jp/search/entry/gea/E-GEAD-893"
+    assert sheet["A4"].hyperlink.target == "https://www.ebi.ac.uk/ena/browser/view/DRP005677"
+    assert column(sheet, "Source") == ["ArrayExpress", "GEA", "Archive"]

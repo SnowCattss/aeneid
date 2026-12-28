@@ -1,18 +1,17 @@
-"""Read the GSExxxxx_complete_metadata.tsv files in a folder"""
+"""Read the <study>_complete_metadata.tsv files in a folder"""
 
 import csv
-import re
 from pathlib import Path
 
-# ---------- Constants ----------
-GSE_IN_NAME= re.compile(r"GSE\d+", re.IGNORECASE)
+from ..studies import STUDY_IN_NAME
+
 
 # ---------- Main Functions ----------
-def read_tsv_folder(folder, skip_gses= (), only_gses= None):
-    """ Returns ({GSE: [run rows]}, [problem messages])
+def read_tsv_folder(folder, skip_studies= (), only_studies= None):
+    """ Returns ({study: [run rows]}, [problem messages])
     Each row is a dict of column name -> text. 
-    Studies in skip_gses (in workbook already) are't read
-    If only_gses is given, only those are read"""
+    Studies in skip_studies (in workbook already) are't read
+    If only_studies is given, only those are read"""
 
     folder= Path(folder)
     
@@ -24,15 +23,15 @@ def read_tsv_folder(folder, skip_gses= (), only_gses= None):
     
     # Sorted so the studies are always read in the same order
     for path in sorted(folder.glob("*.tsv")):
-        match= GSE_IN_NAME.search(path.name)
+        match= STUDY_IN_NAME.search(path.name)
 
         if not match:
-            problems.append(f"{path.name}: no GSE number in the file name, skip")
+            problems.append(f"{path.name}: no study number in the file name, skip")
             continue
 
-        gse= match.group(0).upper()
+        study= match.group(0).upper()
 
-        if gse in skip_gses or (only_gses is not None and gse not in only_gses):
+        if study in skip_studies or (only_studies is not None and study not in only_studies):
             continue
     
         try:
@@ -47,20 +46,19 @@ def read_tsv_folder(folder, skip_gses= (), only_gses= None):
             continue
 
         #two files for the same GSE: keep each run once, so counts aren't doubled
-        have= {run["SRR"] for run in studies.get(gse, [])}
+        have= {run["SRR"] for run in studies.get(study, [])}
         new_rows= [row for row in rows if row["SRR"] not in have]
         
         if have:
-            problems.append(f"{path.name}: another file for {gse}, {len(new_rows)} new runs taken from it")
-        studies.setdefault(gse, []).extend(new_rows)
+            problems.append(f"{path.name}: another file for {study}, {len(new_rows)} new runs taken from it")
+        studies.setdefault(study, []).extend(new_rows)
     
     return studies, problems
     
 
 # ---------- Helper Functions ----------
 def read_one_file(path):
-    """Read one .tsv into a list of dicts, values without outer spaces
-    Rows without SRR are dropped"""
+    """Read one .tsv into a list of dicts, values without outer spaces. Rows without SRR are dropped"""
     # utf-8-sig also reads files Excel saved with a hidden marker at the start
     
     with open(path, encoding= "utf-8-sig", newline= "") as handle:

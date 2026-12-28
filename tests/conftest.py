@@ -15,4 +15,9 @@ def data_dir():
 
 @pytest.fixture
 def settings():
-    return copy.deepcopy(DEFAULTS)
+    """ The defaults with what the tests are written for. DEFAULTS itself keeps every assay and organism"""
+    settings= copy.deepcopy(DEFAULTS)
+    settings["assays"]= ["ATAC-seq"]
+    settings["organisms"]= ["Homo sapiens"]
+    settings["synonyms"]= {"assay": {"ATAC-seq": ["ATAC", "ATACseq", "Omni-ATAC"]}}
+    return settings
