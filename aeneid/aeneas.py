@@ -80,7 +80,7 @@ def pull_studies(studies, out_dir):
 
     if failed:
         (out_dir/ "failed.txt").write_text("\n".join(failed) + "\n", encoding= "utf-8")
-        log.info("GSE's that failed are in failed.txt")
+        log.info("Studies that failed are in failed.txt")
 
     if write_messages(out_dir, "fetch", messages):
         log.info(f"Notes (not failures) are in {out_dir/ 'message.txt'}")

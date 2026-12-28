@@ -53,7 +53,7 @@ def make_parser():
     """Every command and option"""
     parser= argparse.ArgumentParser(
         prog= "aeneid", add_help=False,
-        description= "Collect GEO/SRA run metadata and build one Excel workbook.")
+        description= "Find studies in GEO and the run archives, collect their run metadata and build one Excel workbook.")
     parser.add_argument("-h", "--help", action="help", help="show this help")
     parser.add_argument("--version", action= "version", version= f"aeneid {__version__}")
 
@@ -82,7 +82,7 @@ def make_parser():
     build.add_argument("--tsv-dir", metavar= "FOLDER", help= "folder with the .tsv files (default: tsv_dir in settings)")
     build.add_argument("--workbook", metavar= "FILE", help= "workbook to write (default: workbook in settings)")
     build.add_argument("-v", "--verbose", action= "store_true", help= "list every run marked NEEDS REVIEW and every run left out")
-    build.add_argument("--no-links", action= "store_true", help= "don't offer to open the GEO pages after fetching")
+    build.add_argument("--no-links", action= "store_true", help= "don't offer to open the study pages after fetching")
 
     search= commands.add_parser("search", parents= [common], add_help= False,
                                 help= "find studies in GEO and the run archives matching search: in settings, sorted into sure and check")
@@ -91,7 +91,7 @@ def make_parser():
                               "categories (--find cell_line THP-1 U937 --find keyword LPS). "
                               "A category with no values isn't searched at all (--find assay: any assay)")
     search.add_argument("--out", metavar= "FOLDER", default= SEARCH_RESULTS,
-                        help= f"folder for the results table and GSE lists (default: {SEARCH_RESULTS})")
+                        help= f"folder for the results table, study lists and record (default: {SEARCH_RESULTS})")
     search.add_argument("--refresh", action= "store_true",
                         help= "download GEO's, ENA's, and GEA's answers again instead of using the saved ones")
     search.add_argument("--offline", action= "store_true",
