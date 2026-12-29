@@ -16,11 +16,6 @@ from .studies import link_for, study_list
 from .workbook import anchises
 from .workbook.build import build_workbook
 
-# ----------    Constants     ----------
-
-# Where search writes its table and lists, unless --out says otherwise
-SEARCH_RESULTS= "search_results"
-
 # ----------  Main Functions  ----------
 
 
@@ -37,8 +32,6 @@ def main():
             run_fetch(args, settings)
         elif args.command== "build":
             run_build(args, settings)
-        elif args.command== "search":
-            run_search(args, settings)
         elif args.command== "search":
             run_search(args, settings)
         elif args.command== "ui":
@@ -91,8 +84,8 @@ def make_parser():
                         help= "search this category for these values instead of what settings says; repeat for more "
                               "categories (--find cell_line THP-1 U937 --find keyword LPS). "
                               "A category with no values isn't searched at all (--find assay: any assay)")
-    search.add_argument("--out", metavar= "FOLDER", default= SEARCH_RESULTS,
-                        help= f"folder for the results table, study lists and record (default: {SEARCH_RESULTS})")
+    search.add_argument("--out", metavar= "FOLDER", default= sibyl.SEARCH_RESULTS,
+                        help= f"folder for the results table, study lists and record (default: {sibyl.SEARCH_RESULTS})")
     search.add_argument("--refresh", action= "store_true",
                         help= "download GEO's, ENA's, and GEA's answers again instead of using the saved ones")
     search.add_argument("--offline", action= "store_true",

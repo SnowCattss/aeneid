@@ -1,5 +1,4 @@
-/* aeneid theme: an instrument panel.
-   Every color, font, and size the pages use is set here. Change a value here and each page follows. */
+/* aeneid theme */
 
 /* ---------- Dark (default) ---------- */
 :root {
@@ -21,7 +20,7 @@
     --size-small: 13px;
     --row: 2.4em;
     --gap: 16px;
-    --radius: 6px;          /* inputs, buttons and boxes on the page; the tabs stay square */
+    --radius: 6px;         
 }
 
 /* ---------- Light: an instrument's LCD ---------- */
@@ -38,7 +37,7 @@
     --warn: #9e2a22;
 }
 
-/* The page follows the computer unless the switch has picked a side. */
+/* The page follows the computer */
 @media (prefers-color-scheme: light) {
     :root:not([data-theme="dark"]) {
         --bg: #d8dbcc;
@@ -72,13 +71,10 @@ body {
 }
 
 .label {
-    font-family: var(--font-data);
     font-size: var(--size-small);
     color: var(--dim);
-    text-transform: lowercase;
 }
 
-/* A sentence of help or explanation */
 .note {
     color: var(--dim);
     font-size: var(--size-small);
@@ -87,7 +83,7 @@ body {
 .sure { color: var(--good); }
 .check { color: var(--warn); }
 
-/* ---------- Controls: the same on every page ---------- */
+/* ---------- Controls; the same on every page ---------- */
 
 button {
     font-family: var(--font-data);
@@ -102,7 +98,6 @@ button {
 
 button:hover { border-color: var(--dim); }
 
-/* The one button on a page that starts something */
 button.go { border-color: var(--signal); color: var(--signal); }
 
 input, select {
@@ -115,3 +110,6 @@ input, select {
 }
 
 input:focus, select:focus { outline: none; border-color: var(--signal); }
+
+button:disabled { opacity: 0.4; cursor: default; }
+button:disabled:hover { border-color: var(--rule); }

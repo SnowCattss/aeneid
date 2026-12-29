@@ -1,18 +1,38 @@
 <script>
+    import Messages from "./lib/Messages.svelte"
+    import { job, running } from "./lib/job.svelte.js"
+    import Sibyl from "./pages/Sibyl.svelte"
+    import Aeneas from "./pages/Aeneas.svelte"
+    import Anchises from "./pages/Anchises.svelte"
+    import Tabula from "./pages/Tabula.svelte"
+
     // ---------- Pages ----------
 
-    // Each tab: its name, and the plain word under it
+    // Tabs
     const pages= [
-        { name: "Sibyl", label: "search" },
-        { name: "Aeneas", label: "build" },
-        { name: "Anchises", label: "studies" },
-        { name: "Tabula", label: "settings" },
+        { name: "Sibyl", label: "search", page: Sibyl },
+        { name: "Aeneas", label: "build", page: Aeneas },
+        { name: "Anchises", label: "studies", page: Anchises },
+        { name: "Tabula", label: "settings", page: Tabula },
     ]
 
+    // The tab is kept in the address
+    function from_address() {
+        const asked= location.hash.slice(1).toLowerCase()
+        return pages.find(tab => tab.name.toLowerCase()== asked) ?? pages[0]
+    }
+
     // $state: when one of these changes, the parts of the page that use it are drawn again
-    let here= $state("Sibyl")
+    let here= $state(from_address())
     let server= $state(null)        // what /api/status answered
     let problem= $state("")
+
+    // $derived: worked out again whenever `here` changes
+    const Page= $derived(here.page)
+
+    function go(tab) {
+        location.hash= tab.name.toLowerCase()
+    }
 
     // ---------- Server ----------
 
@@ -23,35 +43,45 @@
 
     // ---------- Light / dark ----------
 
-    // Until the switch is used, the page follows the computer's setting
+    // A side picked with the switch is remembered by browser; until then the page follows the computer
+    const saved= localStorage.getItem("theme")
+
+    if (saved) {
+        document.documentElement.dataset.theme= saved
+    }
+
     function flip() {
         const root= document.documentElement
         const dark= root.dataset.theme
             ? root.dataset.theme== "dark"
             : !matchMedia("(prefers-color-scheme: light)").matches
         root.dataset.theme= dark ? "light" : "dark"
+        localStorage.setItem("theme", root.dataset.theme)
     }
 </script>
 
+<svelte:window onhashchange={() => here= from_address()} />
+
 <header class="top">
-    <div class="brand">AENEID</div>
+    <div class="brand">Aeneid</div>
 
     <nav>
-        {#each pages as page}
-            <button class:here={here== page.name} onclick={() => here= page.name}>
-                <span class="name">{page.name}</span>
-                <span class="label">{page.label}</span>
+        {#each pages as tab}
+            <button class:here={here.name== tab.name} onclick={() => go(tab)}>
+                <span class="name">{tab.name}</span>
+                <span class="label">{tab.label}</span>
             </button>
         {/each}
     </nav>
 
     <div class="status">
+        {#if running()}
+            <span><span class="lamp"></span>{job.kind} {job.state}</span>
+        {/if}
         {#if server}
             <span>v{server.version} · {server.settings}</span>
         {:else if problem}
             <span class="check">{problem}</span>
-        {:else}
-            <span class="label">connecting...</span>
         {/if}
         <button onclick={flip}>light / dark</button>
     </div>
@@ -59,14 +89,10 @@
 
 <main>
     <section class="work">
-        <h1>{here}</h1>
-        <p class="note">Work in progress</p>
+        <Page />
     </section>
 
-    <aside class="side">
-        <h2>messages</h2>
-        <p class="note empty">Messages from a search or build show here.</p>
-    </aside>
+    <Messages />
 </main>
 
 <style>
@@ -82,14 +108,13 @@
     .brand {
         font-family: var(--font-data);
         font-weight: 500;
-        letter-spacing: 0.08em;
         padding: 12px var(--gap);
         border-right: 1px solid var(--rule);
     }
 
     nav { display: flex; }
 
-    /* The tabs are buttons, but square and flat, unlike the buttons on the pages */
+    /* Tabs are buttons */
     nav button {
         display: flex;
         flex-direction: column;
@@ -100,6 +125,7 @@
         border-bottom: 2px solid transparent;
         border-radius: 0;
         background: none;
+        font-family: var(--font-text);
         text-align: left;
     }
 
@@ -107,7 +133,7 @@
     nav button.here { border-bottom-color: var(--signal); background: var(--raised); }
     nav button.here .name { color: var(--signal); }
 
-    .name { font-family: var(--font-data); font-weight: 500; font-size: var(--size); }
+    .name { font-weight: 600; font-size: var(--size); }
 
     .status {
         margin-left: auto;
@@ -131,20 +157,14 @@
 
     h1 { font-size: 20px; font-weight: 600; margin: 0 0 4px; }
 
-    .side {
-        border-left: 1px solid var(--rule);
-        background: var(--panel);
-    }
-
-    .side h2 {
-        font-family: var(--font-data);
-        font-size: var(--size-small);
-        font-weight: 500;
-        color: var(--dim);
-        margin: 0;
-        padding: 12px var(--gap);
-        border-bottom: 1px solid var(--rule);
-    }
-
     .empty { padding: 10px var(--gap); margin: 0; }
+
+    .lamp {
+        display: inline-block;
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: var(--signal);
+        margin-right: 6px;
+    }
 </style>

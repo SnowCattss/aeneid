@@ -33,3 +33,14 @@ def test_ui_command_options():
     args= make_parser().parse_args(["ui", "--dev", "--no-browser"])
 
     assert (args.command, args.dev, args.no_browser)== ("ui", True, True)
+
+def test_search_form_fills_in_from_settings(settings):
+    settings["search"]["cell_line"]= ["THP-1"]
+    settings["search"]["assay"]= []
+    settings["assays"]= ["ATAC-seq"]
+    form= TestClient(web.make_app(settings, "settings.yaml")).get("/api/search/form").json()
+
+    assert form["categories"]== list(settings["search_categories"])
+    assert form["values"]["cell_line"]== ["THP-1"]
+    assert form["values"]["assay"]== ["ATAC-seq"]          # from assays:, as a search would use it
+    assert form["single_cell"]== settings["single_cell"]

@@ -39,6 +39,7 @@ from ..studies import (
     STUDY_IN_NAME,
     STUDY_PATTERNS,
     kind_of,
+    link_for,
 )
 from ..workbook.extract import SINGLE_CELL_SOURCE
 from .names import MISSPELLING, CellosaurusUnavailable, get_names, normalize
@@ -47,43 +48,46 @@ log= logging.getLogger(__name__)
 
 # ----------      Constants   -----------
 
-ESEARCH_URL= EUTILS_URL + "esearch.fcgi"
-ESUMMARY_URL= EUTILS_URL + "esummary.fcgi"
+ESEARCH_URL = EUTILS_URL + "esearch.fcgi"
+ESUMMARY_URL = EUTILS_URL + "esummary.fcgi"
 
 # Summaries asked for per request
-BATCH= 500
+BATCH = 500
 
 # Every net only looks at GEO series (GSE), not samples or platforms
-SERIES_ONLY= "gse[ETYP]"
+SERIES_ONLY = "gse[ETYP]"
 
-FILTERS_ONLY= "filters"
+FILTERS_ONLY = "filters"
 
 # Where a search saves GEO's, ENA's, and GEA's answers and Cellosaurus names. Used to run without redownloading
-SEARCH_CACHE= "search_cache"
+SEARCH_CACHE = "search_cache"
+
+#Where a search writes its table and lists, unless otherwise
+SEARCH_RESULTS = "search_results"
 
 # How sure a study is: sure ones can be pulled straight away, check ones need verfied
 # Controlled-access studies are listed in the table but never in the lists
-SURE, CHECK, CONTROLLED= "sure", "check", "controlled access"
+SURE, CHECK, CONTROLLED = "sure", "check", "controlled access"
 
 # What can sit between the parts of a name: 'THP-1', 'THP 1', 'THP_1', 'THP.1', 'THP1'
-SEPARATOR= r"[\s_.\-/]*"
+SEPARATOR = r"[\s_.\-/]*"
 
 # The cat whose values are library strategies. It casts the run search
-RUN_NET= "assay"
+RUN_NET = "assay"
 
 # The filters the run search can use: NCBI field -> ENA field
-RUN_FILTERS= {"ORGN": "scientific_name", "PDAT": "first_public"}
+RUN_FILTERS = {"ORGN": "scientific_name", "PDAT": "first_public"}
 
 # What the run search asks ENA for: enough to name each run's study and match names on its text
-RUN_SEARCH_FIELDS= ("run_accession", "secondary_study_accession", "study_alias", "study_title",
+RUN_SEARCH_FIELDS = ("run_accession", "secondary_study_accession", "study_alias", "study_title",
                     "sample_accession", "sample_title", "experiment_title", "cell_line", "cell_type",
                     "library_strategy", "library_source", "scientific_name", "first_public")
 
 # The run text that names are matched on
-RUN_TEXT_FIELDS= ("cell_line", "cell_type", "sample_title", "experiment_title", "study_title")
+RUN_TEXT_FIELDS = ("cell_line", "cell_type", "sample_title", "experiment_title", "study_title")
  
 # Which search found a study, as the results table says it
-FOUND_GEO, FOUND_LABEL, FOUND_OTHER= "GEO", "runs labelled", "runs labelled OTHER"
+FOUND_GEO, FOUND_LABEL, FOUND_OTHER = "GEO", "runs labelled", "runs labelled OTHER"
 
 # ----------      Classes     -----------
 
@@ -436,7 +440,7 @@ def result_row(result, pulled= ()):
     """
     hits= result.hits or RunHits()
 
-    return {"study": result.study, "source": result.source, "confidence": result.confidence,
+    return {"study": result.study, "link": link_for(result.study), "source": result.source, "confidence": result.confidence,
             "reasons": list(result.reasons), "pulled": result.study in pulled, "title": result.title,
             "organism": result.organism, "samples": result.samples or len(hits.samples), "runs": len(hits.runs),
             "published": result.date, "archive_studies": sorted(hits.archive_studies),
@@ -742,7 +746,7 @@ def names_in(text, names):
     """The names found in the text, in the order they're listed"""
     return [name for name in names if name_pattern(name) and name_pattern(name).search(text)]
 
-@lru_cache(maxsize= None)
+@lru_cache(maxsize= None)  # noqa: UP033
 def name_pattern(name):
     """A pattern that finds a name however it's spaced or punctuated"""
     chunks= re.findall(r"[a-z]+|\d+", name.lower())
