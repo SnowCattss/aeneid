@@ -4,7 +4,7 @@ from pathlib import Path
 import pytest
 import yaml
 
-from aeneid.settings import DEFAULTS, load_settings
+from aeneid.settings import DEFAULTS, load_settings, save_settings
 
 
 def write(tmp_path, text):
@@ -78,3 +78,30 @@ def test_broken_file(tmp_path):
     # A settings file YAML can't read stops with the file's name
     with pytest.raises(ValueError, match= "settings.yaml has an error"):
         load_settings(write(tmp_path, "assays: [ATAC-seq\n"))
+
+
+def test_save_keeps_comments_and_other_settings(tmp_path):
+    path= tmp_path / "settings.yaml"
+    path.write_text("# my folder\ntsv_dir: GEO Metadata\n\nsearch:\n  cell_line: []   # one per line\n  assay: []\n", encoding= "utf-8")
+    save_settings(path, {"search": {"cell_line": ["THP-1", "U937"]}, "search_limit": "5000"})
+    text= path.read_text(encoding= "utf-8")
+
+    assert "# my folder" in text and "# one per line" in text
+    assert "cell_line: [THP-1, U937]" in text
+    assert (tmp_path / "settings.yaml.bak").exists()
+    assert load_settings(path)["search_limit"]== 5000
+
+def test_save_quotes_what_yaml_would_misread(tmp_path):
+    path= tmp_path / "settings.yaml"
+    save_settings(path, {"search": {"published": ["2018:30"]}, "organisms": ["yes"]})
+    settings= load_settings(path)
+
+    assert settings["search"]["published"]== ["2018:30"]        # not the number 72630
+    assert settings["organisms"]== ["yes"]                       # not True
+
+def test_save_refuses_what_the_pages_cant_change(tmp_path):
+    with pytest.raises(ValueError, match= "can't be changed from the pages"):
+        save_settings(tmp_path / "settings.yaml", {"ncbi_api_key": "abc"})
+
+    with pytest.raises(ValueError, match= "whole number"):
+        save_settings(tmp_path / "settings.yaml", {"search_limit": "lots"})

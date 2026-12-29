@@ -12,8 +12,10 @@ from starlette.routing import Mount, Route
 from starlette.staticfiles import StaticFiles
 
 from . import __version__
-from .jobs import Busy, Jobs
+from .jobs import FINISHED, Busy, Jobs
 from .search import sibyl
+from .settings import EDITABLE, load_settings, save_settings
+from .sources.net import configure
 
 log = logging.getLogger(__name__)
 
@@ -46,7 +48,7 @@ def make_app(settings, settings_path):
                              "values": {category: starting_values(settings, category) for category in settings["search_categories"]},
                              "single_cell": settings["single_cell"]})
 
-    # async: reading what the page sent takes a moment, and await waits for it without holding up the server
+    # async: reading what the page sent takes a moment and await waits for it without holding up the server
     async def start_search(request):
         """Start a search job. The page sends {"plan": {...}, "single_cell": false, "refresh": false, "offline": false};
         a category left out of the plan isn't searched. With no plan at all, settings' search: is used"""
@@ -59,6 +61,35 @@ def make_app(settings, settings_path):
             return found.summary()
 
         return started(jobs, "search", work)
+
+    def settings_view(request):
+        """What Tabula shows"""
+        return JSONResponse({"path": str(settings_path), "exists": Path(settings_path).exists(),
+                             "search": {category: [str(value) for value in settings["search"].get(category) or []]
+                                        for category in settings["search_categories"]},
+                             "values": {key: settings[key] for key in EDITABLE}})
+    
+
+    async def settings_save(request):
+        """Save what the page changed into settings.yaml, then use the new settings from the next job on"""
+        changes= await request.json()
+
+        if any(job.state not in FINISHED for job in jobs.all.values()):
+            return JSONResponse({"error": "Wait for the search or build to finish before saving settings"}, status_code= 409)
+
+        try:
+            save_settings(settings_path, changes)
+            fresh= load_settings(settings_path)
+        except ValueError as error:
+            return JSONResponse({"error": str(error)}, status_code= 400)
+
+        # The same dict, filled anew, so every part of the server sees the new settings
+        settings.clear()
+        settings.update(fresh)
+        configure(settings)
+        log.info(f"Saved {settings_path}")
+
+        return settings_view(request)
 
     def job_view(request):
         """A job's state and its messages after ?since= (how many the page already has)"""
@@ -92,9 +123,12 @@ def make_app(settings, settings_path):
     routes= [Route("/api/status", status),
              Route("/api/search/form", search_form),
              Route("/api/search", start_search, methods= ["POST"]),
+             Route("/api/settings", settings_view),
+             Route("/api/settings", settings_save, methods= ["POST"]),
              Route("/api/jobs/{number}", job_view),
              Route("/api/jobs/{number}/answer", job_answer, methods= ["POST"]),
-             Route("/api/jobs/{number}/stop", job_stop, methods= ["POST"])]
+             Route("/api/jobs/{number}/stop", job_stop, methods= ["POST"]),
+             ]
 
     if STATIC.is_dir():
         routes.append(Mount("/", StaticFiles(directory= STATIC, html= True)))

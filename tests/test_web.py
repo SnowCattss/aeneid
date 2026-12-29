@@ -44,3 +44,21 @@ def test_search_form_fills_in_from_settings(settings):
     assert form["values"]["cell_line"]== ["THP-1"]
     assert form["values"]["assay"]== ["ATAC-seq"]          # from assays:, as a search would use it
     assert form["single_cell"]== settings["single_cell"]
+
+def test_settings_save_through_the_server(tmp_path, settings):
+    path= tmp_path / "settings.yaml"
+    path.write_text("# keep me\nsearch_limit: 20000\n", encoding= "utf-8")
+    client= TestClient(web.make_app(settings, path))
+    saved= client.post("/api/settings", json= {"search_limit": 500, "search": {"cell_line": ["THP-1"]}}).json()
+
+    assert saved["values"]["search_limit"]== 500
+    assert saved["search"]["cell_line"]== ["THP-1"]
+    assert "# keep me" in path.read_text(encoding= "utf-8")
+    assert client.get("/api/search/form").json()["values"]["cell_line"]== ["THP-1"]     # the server uses it now
+
+def test_settings_save_says_what_is_wrong(tmp_path, settings):
+    client= TestClient(web.make_app(settings, tmp_path / "settings.yaml"))
+    answer= client.post("/api/settings", json= {"run_search_limit": "-3"})
+
+    assert answer.status_code== 400
+    assert "whole number" in answer.json()["error"]

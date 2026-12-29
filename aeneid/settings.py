@@ -2,14 +2,18 @@
 
 import copy
 import logging
+import shutil
 from pathlib import Path
 
 import yaml
+from ruamel.yaml import YAML
+from ruamel.yaml.comments import CommentedMap, CommentedSeq
+from ruamel.yaml.scalarstring import DoubleQuotedScalarString
 
 # ---------- Constants ----------
 log= logging.getLogger(__name__)
 
-DEFAULTS= {
+DEFAULTS = {
     "tsv_dir": "GEO Metadata",
     "workbook": "curated_metadata.xlsx",
     "assays": [],
@@ -50,6 +54,18 @@ DEFAULTS= {
     # Runs, not studies: human ATAC-seq is about 130,000 runs, human RNA-seq is millions
     "run_search_limit": 200000,
     }
+
+# What Tabula page can change
+EDITABLE = {
+    "tsv_dir": "text",
+    "workbook": "text",
+    "assays": "list",
+    "organisms": "list",
+    "single_cell": "yes/no",
+    "search_limit": "number",
+    "run_search_limit": "number",
+    "ncbi_email": "text",
+}
 
 # ---------- Main Functions ----------
 
@@ -99,7 +115,76 @@ def load_settings(path):
         settings[key]= [str(value).lower() for value in settings[key]]
     return settings
 
+def save_settings(path, changes):
+    """Write changes into settings.yaml. Old file kept as settings.yaml.bak"""
+    path= Path(path)
+    keeper= YAML()
+    keeper.preserve_quotes= True
+    keeper.width= 4096
+    data= (keeper.load(path.read_text(encoding= "utf-8")) if path.exists() else None) or CommentedMap()
+
+    for key, value in changes.items():
+        value = checked(key, value)
+
+        if key == "search":
+            search = data.setdefault("search", CommentedMap())
+
+            for category, values in value.items():
+                search[category]= as_yaml(values)
+
+        else:
+            data[key]= as_yaml(value)
+
+    if path.exists():
+        shutil.copy2(path, path.with_name(path.name + ".bak"))
+
+    temp = path.with_name("~tmp_" + path.name)
+
+    with temp.open("w", encoding= "utf-8") as file:
+        keeper.dump(data, file)
+    
+    temp.replace(path)
+
 # ---------- Helper Functions ----------
+
+def checked(key, value):
+    """The value as settings.yaml should hold it"""
+    if key== "search":
+        if not isinstance(value, dict):
+            raise ValueError("search should be categories with their values")
+        return {category: checked_list(category, values) for category, values in value.items()}
+    
+    kind= EDITABLE.get(key)
+
+    if kind is None:
+        raise ValueError(f"{key} can't be changed from the pages, change in settings.yaml")
+    if kind== "list":
+        return checked_list(key, value)
+    if kind== "yes/no":
+        return bool(value)
+    if kind== "number":
+        if not str(value).strip().isdigit() or int(value) < 1:
+            raise ValueError(f"{key} should be a whole number abouve 0, not '{value}'")
+        return int(value)
+    
+    return str(value).strip()
+
+def checked_list(key, values):
+    """List of text values, drop blank"""
+    if not isinstance(values, list):
+        raise ValueError(f"{key} should be a list")  # noqa: TRY004
+    return [str(value).strip() for value in values if str(value).strip()]
+
+def as_yaml(value):
+    if isinstance(value, list):
+        listed= CommentedSeq(as_yaml(item) for item in value)
+        listed.fa.set_flow_style()
+        return listed
+
+    if isinstance(value, str) and not isinstance(yaml.safe_load(value), str):
+        return DoubleQuotedScalarString(value)
+
+    return value
 
 def merge(base, extra):
     """Add extra into base, tbale inside table. A value in extra wins"""
